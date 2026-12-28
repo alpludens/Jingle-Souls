@@ -1,0 +1,30 @@
+appId: com.gamejam.jinglesouls
+productName: Jingle Souls
+copyright: Copyright © 2026
+directories:
+  output: release
+asar: true
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - "!node_modules/**/*"
+mac:
+  category: public.app-category.games
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - universal
+  artifactName: "${productName}-${version}-mac-${arch}.${ext}"
+dmg:
+  title: "${productName}"
+win:
+  signExecutable: false
+  target:
+    - target: portable
+      arch:
+        - x64
+  artifactName: "${productName}-${version}-win-${arch}.${ext}"

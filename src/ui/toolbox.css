@@ -1,0 +1,794 @@
+/* ==========================================================================
+   DEVELOPER TOOLBOX - TERMINAL BLACK & GREEN LIVE SOURCE TUNING
+   Canonical Reference Stylesheet (Single-Window Floating HUD)
+   ========================================================================== */
+
+.dev-toolbox-modal {
+    position: fixed;
+    width: 360px;
+    max-height: 86vh;
+    background: #000000 !important;
+    border: 1px solid rgba(34, 197, 94, 0.34) !important;
+    border-radius: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92);
+    z-index: 100000;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #4ade80;
+}
+
+.dev-toolbox-header {
+    padding: 11px 14px;
+    background: #000000;
+    border-bottom: 1px solid rgba(34, 197, 94, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: grab;
+    user-select: none;
+}
+
+.dev-toolbox-modal.is-dragging .dev-toolbox-header {
+    cursor: grabbing;
+}
+
+.dev-toolbox-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.dev-toolbox-title {
+    font-size: 13px;
+    font-weight: 650;
+    color: #4ade80;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dev-toolbox-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.dev-toolbox-close-btn,
+.dev-toolbox-icon-btn,
+.dev-toolbox-back-btn,
+.dev-toolbox-delete-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #22c55e;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.85;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.dev-toolbox-close-btn:hover,
+.dev-toolbox-icon-btn:hover,
+.dev-toolbox-back-btn:hover,
+.dev-toolbox-delete-btn:hover {
+    color: #4ade80;
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.28);
+    opacity: 1;
+}
+
+.dev-toolbox-ab-btn {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    padding: 3px 7px;
+    line-height: 1;
+    user-select: none;
+}
+
+.dev-toolbox-ab-btn.is-ab-active {
+    color: #052e16;
+    background: #4ade80;
+    border-color: #4ade80;
+    opacity: 1;
+}
+
+.dev-toolbox-ab-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    margin-left: 4px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #4ade80;
+    background: rgba(34, 197, 94, 0.16);
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    flex-shrink: 0;
+}
+
+.dev-toolbox-modal.is-ab-comparing {
+    border-color: rgba(74, 222, 128, 0.65);
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.28), 0 18px 48px rgba(0, 0, 0, 0.72);
+}
+
+.dev-toolbox-body {
+    padding: 14px 16px;
+    background: #000000;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.dev-toolbox-body::-webkit-scrollbar,
+.dev-toolbox-hub-body::-webkit-scrollbar {
+    width: 5px;
+}
+
+.dev-toolbox-body::-webkit-scrollbar-track,
+.dev-toolbox-hub-body::-webkit-scrollbar-track {
+    background: #000000;
+}
+
+.dev-toolbox-body::-webkit-scrollbar-thumb,
+.dev-toolbox-hub-body::-webkit-scrollbar-thumb {
+    background: rgba(34, 197, 94, 0.28);
+    border-radius: 3px;
+}
+
+.dev-toolbox-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-bottom: 1px solid rgba(34, 197, 94, 0.16);
+    padding-bottom: 12px;
+}
+
+.dev-toolbox-section:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.dev-toolbox-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dev-toolbox-section-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #22c55e;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.dev-toolbox-mini-btn {
+    font-size: 10.5px;
+    font-weight: 600;
+    background: #000000;
+    border: 1px solid rgba(34, 197, 94, 0.34);
+    color: #4ade80;
+    padding: 3px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    opacity: 0.9;
+    transition: opacity 0.15s ease;
+}
+
+.dev-toolbox-mini-btn:hover {
+    background: rgba(34, 197, 94, 0.12);
+    border-color: #22c55e;
+    opacity: 1;
+}
+
+.dev-toolbox-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.dev-toolbox-label-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.dev-toolbox-label {
+    font-size: 12px;
+    color: #4ade80;
+    font-weight: 500;
+}
+
+.dev-toolbox-value-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #22c55e;
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 24px;
+    border-radius: 9999px;
+    background: linear-gradient(to right,
+            #22c55e 0%,
+            #22c55e calc(12px + (100% - 24px) * var(--slider-progress-ratio, 0)),
+            rgba(34, 197, 94, 0.14) calc(12px + (100% - 24px) * var(--slider-progress-ratio, 0)),
+            rgba(34, 197, 94, 0.14) 100%);
+    box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.24);
+    outline: none;
+    margin: 2px 0;
+    cursor: pointer;
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:hover,
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:active {
+    background: linear-gradient(to right,
+            #22c55e 0%,
+            #22c55e calc(12px + (100% - 24px) * var(--slider-progress-ratio, 0)),
+            rgba(34, 197, 94, 0.2) calc(12px + (100% - 24px) * var(--slider-progress-ratio, 0)),
+            rgba(34, 197, 94, 0.2) 100%);
+    box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.42);
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:focus-visible {
+    outline: 1px solid #4ade80;
+    outline-offset: 2px;
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: none;
+    box-shadow: none;
+    cursor: pointer;
+    transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:hover::-webkit-slider-thumb,
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:active::-webkit-slider-thumb,
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:focus-visible::-webkit-slider-thumb {
+    background: #4ade80;
+    border: 2px solid #000000;
+    box-shadow: none;
+    transform: scale(1.06);
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: none;
+    box-shadow: none;
+    cursor: pointer;
+    transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:hover::-moz-range-thumb,
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:active::-moz-range-thumb,
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider:focus-visible::-moz-range-thumb {
+    background: #4ade80;
+    border: 2px solid #000000;
+    box-shadow: none;
+    transform: scale(1.06);
+}
+
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider.slider-at-zero,
+.dev-toolbox-modal input[type="range"].dev-toolbox-slider.slider-at-zero:hover {
+    background: rgba(34, 197, 94, 0.14);
+}
+
+.dev-toolbox-checkbox-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.dev-toolbox-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #4ade80;
+    cursor: pointer;
+    user-select: none;
+}
+
+.dev-toolbox-checkbox-label input {
+    cursor: pointer;
+    accent-color: #22c55e;
+}
+
+.dev-toolbox-footer {
+    padding: 11px 16px;
+    background: #000000;
+    border-top: 1px solid rgba(34, 197, 94, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dev-toolbox-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+    opacity: 0.92;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    border: 1px solid rgba(34, 197, 94, 0.34);
+    background: #000000;
+    color: #4ade80;
+}
+
+.dev-toolbox-btn:hover {
+    opacity: 1;
+}
+
+.dev-toolbox-btn:active {
+    transform: scale(0.98);
+}
+
+.dev-toolbox-btn.btn-secondary {
+    background: #000000;
+    border-color: rgba(34, 197, 94, 0.28);
+    color: #22c55e;
+    font-family: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.dev-toolbox-btn.btn-secondary:hover {
+    background: rgba(34, 197, 94, 0.1);
+    border-color: rgba(74, 222, 128, 0.45);
+    color: #4ade80;
+}
+
+.dev-toolbox-btn.btn-accent {
+    background: rgba(34, 197, 94, 0.14);
+    border-color: #22c55e;
+    color: #4ade80;
+}
+
+.dev-toolbox-btn.btn-accent:hover {
+    background: rgba(34, 197, 94, 0.24);
+    border-color: #4ade80;
+}
+
+.dev-toolbox-toast {
+    position: absolute;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000000;
+    border: 1px solid #22c55e;
+    color: #4ade80;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+    white-space: nowrap;
+    z-index: 10;
+}
+
+/* Toolbox Hub List */
+.dev-toolbox-view {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    width: 100%;
+    background: #000000;
+}
+
+.dev-toolbox-hub-body {
+    padding: 12px 14px;
+    background: #000000;
+    display: flex;
+    flex-direction: column;
+    max-height: 72vh;
+    overflow-y: auto;
+}
+
+.dev-toolbox-hub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.dev-toolbox-hub-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #000000;
+    border: 1px solid rgba(34, 197, 94, 0.24);
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dev-toolbox-hub-card:hover {
+    background: rgba(34, 197, 94, 0.06);
+    border-color: rgba(74, 222, 128, 0.5);
+    transform: translateX(2px);
+}
+
+.dev-toolbox-hub-card-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.dev-toolbox-hub-card-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: rgba(34, 197, 94, 0.08);
+    border: 1px solid rgba(34, 197, 94, 0.28);
+    color: #22c55e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.dev-toolbox-hub-card:hover .dev-toolbox-hub-card-icon {
+    color: #4ade80;
+    border-color: rgba(74, 222, 128, 0.48);
+}
+
+.dev-toolbox-hub-card-title {
+    font-size: 12.5px;
+    font-weight: 550;
+    color: #4ade80;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dev-toolbox-hub-card-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.dev-toolbox-hub-card-arrow {
+    color: #22c55e;
+    opacity: 0.7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.dev-toolbox-hub-card:hover .dev-toolbox-hub-card-arrow {
+    color: #4ade80;
+    opacity: 1;
+    transform: translateX(2px);
+}
+
+.dev-toolbox-empty {
+    padding: 20px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: #22c55e;
+    opacity: 0.75;
+}
+
+/* Delete Confirmation Popup */
+.dev-toolbox-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.76);
+    z-index: 100010;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.dev-toolbox-confirm-dialog {
+    width: 310px;
+    background: #000000;
+    border: 1px solid rgba(34, 197, 94, 0.42);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.95);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #4ade80;
+}
+
+.dev-toolbox-confirm-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dev-toolbox-confirm-icon {
+    color: #22c55e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dev-toolbox-confirm-title {
+    font-size: 13px;
+    font-weight: 650;
+    color: #4ade80;
+}
+
+.dev-toolbox-confirm-message {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #22c55e;
+}
+
+.dev-toolbox-confirm-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 2px;
+}
+
+
+/* Spawner Module Action Extensions (Canonical Terminal Black & Green) */
+.dev-toolbox-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: rgba(34, 197, 94, 0.06);
+    border: 1px solid rgba(34, 197, 94, 0.24);
+    border-radius: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: #22c55e;
+}
+
+.dev-toolbox-status-pill {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #4ade80;
+    background: rgba(34, 197, 94, 0.14);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.dev-toolbox-action-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.dev-toolbox-action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+}
+
+.dev-toolbox-btn.btn-spawn-hero {
+    width: 100%;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    background: rgba(34, 197, 94, 0.16);
+    border: 1px solid #22c55e;
+    color: #4ade80;
+}
+
+.dev-toolbox-btn.btn-spawn-hero:hover {
+    background: rgba(34, 197, 94, 0.28);
+    border-color: #4ade80;
+}
+
+.dev-toolbox-btn.btn-spawn-hero:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+/* SFX Audition Soundboard Extensions */
+.dev-toolbox-sfx-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.dev-toolbox-sfx-tab {
+    flex: 1 1 auto;
+    padding: 4px 7px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.35px;
+    text-transform: uppercase;
+    border-radius: 5px;
+    border: 1px solid rgba(34, 197, 94, 0.26);
+    background: #000000;
+    color: #22c55e;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.dev-toolbox-sfx-tab:hover {
+    background: rgba(34, 197, 94, 0.1);
+    color: #4ade80;
+}
+
+.dev-toolbox-sfx-tab.is-active {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: #4ade80;
+    color: #4ade80;
+}
+
+.dev-toolbox-sfx-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.dev-toolbox-sfx-btn {
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Game Logo Selector Module Extensions (Canonical Terminal Black & Green) */
+.dev-toolbox-logo-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 10px 8px;
+    background: radial-gradient(circle at 50% 42%, #131d19 0%, #0a110e 68%, #040706 100%);
+    border: 1px solid rgba(34, 197, 94, 0.28);
+    border-radius: 9px;
+}
+
+.dev-toolbox-logo-stage-frame {
+    width: 118px;
+    height: 118px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dev-toolbox-logo-stage-frame.is-medallion {
+    border-radius: 50%;
+    padding: 4px;
+    border: 1.5px solid rgba(207, 162, 78, 0.72);
+    background: #0a110e;
+    box-shadow:
+        inset 0 0 0 3px #0a110e,
+        inset 0 0 0 4px rgba(235, 208, 140, 0.25),
+        0 0 22px rgba(207, 162, 78, 0.25);
+}
+
+.dev-toolbox-logo-stage-frame.is-medallion img {
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.dev-toolbox-logo-stage-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.9));
+}
+
+.dev-toolbox-logo-stage-caption {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: #4ade80;
+    letter-spacing: 0.35px;
+    text-align: center;
+}
+
+.dev-toolbox-logo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+}
+
+.dev-toolbox-logo-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 5px 7px;
+    background: #000000;
+    border: 1px solid rgba(34, 197, 94, 0.26);
+    border-radius: 8px;
+    cursor: pointer;
+    color: #22c55e;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.14s ease;
+}
+
+.dev-toolbox-logo-card:hover {
+    background: rgba(34, 197, 94, 0.08);
+    border-color: rgba(74, 222, 128, 0.55);
+    color: #4ade80;
+    transform: translateY(-1px);
+}
+
+.dev-toolbox-logo-card.is-selected {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: #4ade80;
+    color: #4ade80;
+    box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.35);
+}
+
+.dev-toolbox-logo-thumb {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 5px;
+    object-fit: cover;
+    display: block;
+    background: #0a110e;
+    border: 1px solid rgba(34, 197, 94, 0.18);
+}
+
+.dev-toolbox-logo-card-title {
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.2px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.dev-toolbox-logo-card-sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    opacity: 0.78;
+    line-height: 1.1;
+}
