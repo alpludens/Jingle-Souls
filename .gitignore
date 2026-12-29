@@ -1,3 +1,10 @@
-release/Jingle Souls-1.0.0-win-x64.exe
-release/Jingle Souls-1.0.0-mac-universal.dmg
-release/Jingle Souls-1.0.0-mac-universal.dmg.blockmap
+# Dependencies
+node_modules/
+
+# Build & Electron package outputs
+dist/
+release/
+
+# OS files
+.DS_Store
+

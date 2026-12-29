@@ -2,19 +2,19 @@ import * as THREE from 'three';
 import { ArenaSystem, ARENA_RADIUS } from './world/ArenaSystem.js';
 import { AtmosphereSystem } from './world/AtmosphereSystem.js';
 import { ParticleBursts } from './world/ParticleBursts.js';
-import { ReindeerSystem } from './world/ReindeerSystem.js';
-import { GreenMonsterSystem } from './world/GreenMonsterSystem.js';
+import { ReindeerEnemySystem } from './world/ReindeerEnemySystem.js';
+import { GrinchBossSystem } from './world/GrinchBossSystem.js';
 import { WaveDirector } from './world/WaveDirector.js';
-import { TacticalCharacter } from './player/TacticalCharacter.js';
+import { SantaCharacterModel } from './player/SantaCharacterModel.js';
 import { PlayerController } from './player/PlayerController.js';
-import { CaneHookSystem } from './player/CaneHookSystem.js';
-import { CandyWeaponSystem } from './combat/CandyWeaponSystem.js';
-import { StaffWeaponSystem } from './combat/StaffWeaponSystem.js';
+import { CandyCaneHookSystem } from './player/CandyCaneHookSystem.js';
+import { CandyRifleSystem } from './combat/CandyRifleSystem.js';
+import { SantaStaffSystem } from './combat/SantaStaffSystem.js';
 import { ShoulderCamera } from './camera/ShoulderCamera.js';
 import { InputManager } from './input/InputManager.js';
 import { HudController } from './ui/HudController.js';
 import { initDeveloperToolbox } from './ui/developerToolbox.js';
-import { AmbientAudio } from './audio/AmbientAudio.js';
+import { SoundEffectsSystem } from './audio/SoundEffectsSystem.js';
 import { MusicSystem } from './audio/MusicSystem.js';
 
 const DEFAULT_SETTINGS = {
@@ -36,7 +36,7 @@ const MODE_LABELS = {
   3: 'MOD 3: SANTA STAFF (LMB NOEL ELFLERİ · RMB KAR KÜRESİ KALKANI)'
 };
 
-class ChristmasColosseumApp {
+class JingleSoulsApp {
   constructor() {
     this.settings = { ...DEFAULT_SETTINGS };
     this.gameMode = 'endless'; // 'endless' (5-wave campaign) | 'sandbox'
@@ -134,7 +134,7 @@ class ChristmasColosseumApp {
   }
 
   _initSystems() {
-    this.audio = new AmbientAudio();
+    this.audio = new SoundEffectsSystem();
     this.audio.setEnabled(this.settings.audioEnabled);
 
     this.music = new MusicSystem(this.audio, {
@@ -222,13 +222,13 @@ class ChristmasColosseumApp {
       }
     });
 
-    this.character = new TacticalCharacter(this.scene, {
+    this.character = new SantaCharacterModel(this.scene, {
       onFootstep: (intensity, isCrouched, isLanding) => {
         this.audio.playFootstep(intensity, isCrouched, isLanding);
       }
     });
 
-    this.reindeer = new ReindeerSystem(this.scene, this.arena, this.particles, {
+    this.reindeer = new ReindeerEnemySystem(this.scene, this.arena, this.particles, {
       onDamageEvent: ({ worldPos, amount, isFinisher }) => {
         this.hud.spawnFloatingText(
           worldPos,
@@ -345,7 +345,7 @@ class ChristmasColosseumApp {
       }
     });
 
-    this.monsters = new GreenMonsterSystem(this.scene, this.arena, this.particles, this.reindeer, {
+    this.monsters = new GrinchBossSystem(this.scene, this.arena, this.particles, this.reindeer, {
       onDamageEvent: ({ worldPos, amount, label, isFinisher, isKill, boss }) => {
         this.hud.spawnFloatingText(
           worldPos,
@@ -483,7 +483,7 @@ class ChristmasColosseumApp {
     });
 
     // Extending Candy Cane Hook (replaces Telekinesis!)
-    this.hook = new CaneHookSystem(
+    this.hook = new CandyCaneHookSystem(
       this.scene,
       this.reindeer,
       this.monsters,
@@ -563,7 +563,7 @@ class ChristmasColosseumApp {
     );
 
     // Mode 3: Candy Rifle + TF2 Rocket Jump (damages both Reindeer & Krampus!)
-    this.candyWeapon = new CandyWeaponSystem(
+    this.candyWeapon = new CandyRifleSystem(
       this.scene,
       this.arena,
       this.reindeer,
@@ -605,7 +605,7 @@ class ChristmasColosseumApp {
     );
 
     // Mode 4: Gandalf Christmas Staff (LMB Homing Christmas Elves + RMB Snow Orb Shield Dome)
-    this.staffWeapon = new StaffWeaponSystem(
+    this.staffWeapon = new SantaStaffSystem(
       this.scene,
       this.arena,
       this.reindeer,
@@ -1532,4 +1532,4 @@ class ChristmasColosseumApp {
   };
 }
 
-new ChristmasColosseumApp();
+new JingleSoulsApp();

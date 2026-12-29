@@ -683,7 +683,7 @@ export function initDeveloperToolbox(app) {
               </div>
 
               <div class="dev-toolbox-status-bar">
-                <span>green_monster.glb</span>
+                <span>grinch_boss.glb</span>
                 <span class="dev-toolbox-status-pill" id="dtb-spawner-glb-status">${isReady ? 'GLB READY' : 'LOADING...'}</span>
               </div>
 
