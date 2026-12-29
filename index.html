@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jingle Souls</title>
-    <link id="app-favicon" rel="icon" type="image/png" href="/logos/bonfire-blade.png" />
+    <link id="app-favicon" rel="icon" type="image/png" href="/logos/dark-bell.png" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -64,19 +64,8 @@
           </div>
         </div>
 
-        <!-- Top Compass & Arena Wave / Boss Countdown Strip -->
+        <!-- Top Arena Wave / Boss Countdown Strip -->
         <div class="hud-top-stack" aria-hidden="true">
-          <div class="hud-compass-wrap">
-            <div class="hud-compass-frame">
-              <div class="hud-compass-track" id="compass-track"></div>
-              <div class="hud-compass-caret"></div>
-            </div>
-            <div class="hud-heading-readout">
-              <span class="label">YÖN</span>
-              <span id="hud-heading">000°</span>
-            </div>
-          </div>
-
           <div class="arena-status-bar" id="arena-status-bar">
             <span class="ornate-corner oc-tl" aria-hidden="true"></span>
             <span class="ornate-corner oc-tr" aria-hidden="true"></span>
@@ -106,15 +95,6 @@
               <span id="hud-score-kicker" class="stat-kicker">SKOR</span>
               <span id="hud-score" class="stat-val">0</span>
             </div>
-          </div>
-
-          <div class="sandbox-hints-bar" id="sandbox-hints-bar" aria-hidden="true">
-            <span class="sandbox-hint"><kbd>B</kbd> BOSS</span>
-            <span class="sandbox-hint"><kbd>N</kbd> NORMAL GEYİK</span>
-            <span class="sandbox-hint"><kbd>X</kbd> TEMİZLE</span>
-            <span class="sandbox-hint"><kbd>R</kbd> CAN FULL</span>
-            <span class="sandbox-hint" id="sandbox-hint-god"><kbd>G</kbd> GOD</span>
-            <span class="sandbox-hint"><kbd>T</kbd> TOOLBOX</span>
           </div>
         </div>
 
@@ -202,61 +182,74 @@
         <div id="frost-vignette" class="frost-vignette" aria-hidden="true"></div>
         <div id="milk-veil" class="milk-veil" aria-hidden="true"></div>
 
-        <!-- Bottom-Left: Ornate Gothic Christmas Weapon Reliquary Dock -->
+        <!-- Bottom-Left: Ornate Gothic Christmas 4-Slot Diamond Weapon Reliquary -->
         <div id="weapon-dock" class="weapon-dock" aria-hidden="true">
           <div id="weapon-active-label" class="weapon-active-label">1 · NOEL SWORD CANE</div>
-          <div class="weapon-slots" id="mode-slots">
-            <div class="weapon-slot is-active" data-mode="1" title="Noel Sword Cane">
-              <span class="weapon-key">1</span>
-              <svg class="weapon-svg" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Sword Cane: U-handguard at lower-left, sharp diagonal candy blade pointing upper-right -->
-                <path d="M11 25 L27 9" />
-                <path d="M27 9 L28 7 L25 8" />
-                <path d="M11 25 C8 28 5 25 8 22 L12 18" />
-                <path d="M15 21 L18 24" />
-                <path d="M19 17 L21 15" stroke-width="1.5" opacity="0.65" />
-              </svg>
-            </div>
-            <div class="weapon-slot" data-mode="2" title="Candy Rifle">
-              <span class="weapon-key">2</span>
-              <svg class="weapon-svg" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Rifle: U-buttstock on left, horizontal candy barrel to right + festive blast spark -->
-                <path d="M6 19 C6 24 10 25 12 21 L12 17 L26 17" />
-                <path d="M15 17 L15 21" />
-                <path d="M29 17 L32 17" />
-                <path d="M28 13 L31 11" stroke-width="1.7" />
-                <path d="M28 21 L31 23" stroke-width="1.7" />
-              </svg>
-            </div>
-            <div class="weapon-slot" data-mode="3" title="Santa Staff">
-              <span class="weapon-key">3</span>
-              <svg class="weapon-svg" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Gandalf Staff: vertical cane shaft with curved U crook rising above + glowing star -->
-                <path d="M18 30 L18 11 C18 6 25 6 25 11 C25 13.5 23.5 15 22 15" />
-                <circle cx="21.5" cy="11.5" r="2.2" fill="currentColor" stroke="none" opacity="0.9" />
-                <path d="M12 10 L14 10 M13 9 L13 11" stroke-width="1.5" />
-                <path d="M27 7 L29 7 M28 6 L28 8" stroke-width="1.5" />
-              </svg>
-            </div>
-          </div>
+          <div class="weapon-diamond-stage">
+            <div class="weapon-slots" id="mode-slots">
+              <!-- Grid (1,1) -> +45deg = TOP (Slot 2: Candy Rifle) -->
+              <div class="weapon-slot weapon-slot-top" data-mode="2" title="Candy Rifle">
+                <div class="weapon-slot-inner">
+                  <svg class="weapon-svg weapon-svg-santa" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
+                    <!-- Rifle: U-buttstock on left, horizontal candy barrel to right + festive blast spark -->
+                    <path d="M6 19 C6 24 10 25 12 21 L12 17 L26 17" />
+                    <path d="M15 17 L15 21" />
+                    <path d="M29 17 L32 17" />
+                    <path d="M28 13 L31 11" stroke-width="1.7" />
+                    <path d="M28 21 L31 23" stroke-width="1.7" />
+                  </svg>
+                  <span class="weapon-empty-mark" aria-hidden="true"></span>
+                  <span class="weapon-key">2</span>
+                </div>
+              </div>
 
-          <!-- Sword-Only Single Weapon Relic Badge (Ashen Knight) -->
-          <div class="knight-weapon-card" id="knight-weapon-card">
-            <div class="weapon-slot is-active is-ember">
-              <svg class="weapon-svg" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Gothic Claymore Greatsword -->
-                <path d="M9 27 L27 9 L29 7 L26 8" />
-                <path d="M12 24 L27 9" stroke-width="2.4" />
-                <path d="M10 19 L17 26" stroke-width="2.2" />
-                <circle cx="10" cy="19" r="1.2" fill="currentColor" stroke="none" />
-                <circle cx="17" cy="26" r="1.2" fill="currentColor" stroke="none" />
-                <path d="M7 29 L11 25" stroke-width="2.2" />
-                <circle cx="7" cy="29" r="1.5" fill="currentColor" stroke="none" />
-              </svg>
-            </div>
-            <div class="knight-weapon-meta">
-              <span class="knight-weapon-tag">SAF KILIÇ</span>
-              <span class="knight-weapon-sub">38/40/65 DMG · PARRY</span>
+              <!-- Grid (1,2) -> +45deg = RIGHT (Slot 3: Santa Staff) -->
+              <div class="weapon-slot weapon-slot-right" data-mode="3" title="Santa Staff">
+                <div class="weapon-slot-inner">
+                  <svg class="weapon-svg weapon-svg-santa" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
+                    <!-- Gandalf Staff: vertical cane shaft with curved U crook rising above + glowing star -->
+                    <path d="M18 30 L18 11 C18 6 25 6 25 11 C25 13.5 23.5 15 22 15" />
+                    <circle cx="21.5" cy="11.5" r="2.2" fill="currentColor" stroke="none" opacity="0.9" />
+                    <path d="M12 10 L14 10 M13 9 L13 11" stroke-width="1.5" />
+                    <path d="M27 7 L29 7 M28 6 L28 8" stroke-width="1.5" />
+                  </svg>
+                  <span class="weapon-empty-mark" aria-hidden="true"></span>
+                  <span class="weapon-key">3</span>
+                </div>
+              </div>
+
+              <!-- Grid (2,1) -> +45deg = LEFT (Slot 1: Noel Sword Cane / Ashen Claymore) -->
+              <div class="weapon-slot weapon-slot-left is-active" data-mode="1" title="Noel Sword Cane">
+                <div class="weapon-slot-inner">
+                  <svg class="weapon-svg weapon-svg-santa" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <!-- Sword Cane: U-handguard at lower-left, sharp diagonal candy blade pointing upper-right -->
+                    <path d="M11 25 L27 9" />
+                    <path d="M27 9 L28 7 L25 8" />
+                    <path d="M11 25 C8 28 5 25 8 22 L12 18" />
+                    <path d="M15 21 L18 24" />
+                    <path d="M19 17 L21 15" stroke-width="1.5" opacity="0.65" />
+                  </svg>
+                  <svg class="weapon-svg weapon-svg-knight" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">
+                    <!-- Gothic Claymore Greatsword -->
+                    <path d="M9 27 L27 9 L29 7 L26 8" />
+                    <path d="M12 24 L27 9" stroke-width="2.4" />
+                    <path d="M10 19 L17 26" stroke-width="2.2" />
+                    <circle cx="10" cy="19" r="1.2" fill="currentColor" stroke="none" />
+                    <circle cx="17" cy="26" r="1.2" fill="currentColor" stroke="none" />
+                    <path d="M7 29 L11 25" stroke-width="2.2" />
+                    <circle cx="7" cy="29" r="1.5" fill="currentColor" stroke="none" />
+                  </svg>
+                  <span class="weapon-key">1</span>
+                </div>
+              </div>
+
+              <!-- Grid (2,2) -> +45deg = BOTTOM (Slot 4: Reserved Empty Slot) -->
+              <div class="weapon-slot weapon-slot-bottom is-empty" data-mode="4" title="Boş Silah Slotu">
+                <div class="weapon-slot-inner">
+                  <span class="weapon-empty-mark" aria-hidden="true"></span>
+                  <span class="weapon-key">4</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -350,19 +343,14 @@
           </div>
         </div>
 
-        <!-- Bottom-Right: Souls Kill Seal & Stance Runes -->
-        <div class="hud-telemetry" aria-hidden="true">
-          <div class="souls-kill-plaque">
-            <svg class="kill-crest-svg" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M10 1.5 L12.2 7.8 L18.5 10 L12.2 12.2 L10 18.5 L7.8 12.2 L1.5 10 L7.8 7.8 Z" fill="#cfa24e" />
-              <circle cx="10" cy="10" r="2.2" fill="#9e1626" />
-            </svg>
-            <span id="hud-kills-badge" class="badge badge-gold">LEŞ: 0</span>
-          </div>
-          <div class="telemetry-row telemetry-badges">
-            <span id="hud-stance" class="badge">STD</span>
-            <span id="hud-shoulder" class="badge">SHD:R</span>
-          </div>
+        <!-- Bottom-Right: Test Arena Controls List (Vertical Stack, Sandbox Only) -->
+        <div class="sandbox-hints-bar" id="sandbox-hints-bar" aria-hidden="true">
+          <span class="sandbox-hint"><kbd>B</kbd><span class="sandbox-hint-label">BOSS</span></span>
+          <span class="sandbox-hint"><kbd>N</kbd><span class="sandbox-hint-label">NORMAL GEYİK</span></span>
+          <span class="sandbox-hint"><kbd>X</kbd><span class="sandbox-hint-label">TEMİZLE</span></span>
+          <span class="sandbox-hint"><kbd>R</kbd><span class="sandbox-hint-label">CAN FULL</span></span>
+          <span class="sandbox-hint" id="sandbox-hint-god"><kbd>G</kbd><span class="sandbox-hint-label">GOD</span></span>
+          <span class="sandbox-hint"><kbd>T</kbd><span class="sandbox-hint-label">TOOLBOX</span></span>
         </div>
       </div>
 
@@ -387,7 +375,7 @@
                 <img
                   id="menu-logo-img"
                   class="menu-logo-img"
-                  src="/logos/bonfire-blade-cutout.png"
+                  src="/logos/dark-bell-cutout.png"
                   alt=""
                   draggable="false"
                 />

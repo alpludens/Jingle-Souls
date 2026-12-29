@@ -1,14 +1,10 @@
 import * as THREE from 'three';
 
 // Midnight Christmas Colosseum HUD Controller:
-// Compass, Wave/Enemies/Time/Boss-Countdown/Score strip, Wave & Boss banners,
-// Candy Cane Hook target & 3-bite indicator, Santa HP, Rocket cooldown, 1/2/3 Weapon slots,
+// Wave/Enemies/Time/Boss-Countdown/Score strip, Wave & Boss banners,
+// Candy Cane Hook target & 3-bite indicator, Santa HP, 4-slot Diamond Weapon Reliquary,
 // Off-screen directional threat arrow, World-projected Boss HP & Damage popups, Pause & Game Over overlays.
 
-const COMPASS_TICK_DEG = 5;
-const COMPASS_TICK_PX = 18;
-const COMPASS_FULL_TICKS = 360 / COMPASS_TICK_DEG;
-const COMPASS_FULL_PX = COMPASS_FULL_TICKS * COMPASS_TICK_PX;
 const CHARGE_CIRCUMFERENCE = 2 * Math.PI * 22;
 const BOMB_RING_CIRCUMFERENCE = 2 * Math.PI * 26;
 const ABILITY_RING_CIRCUMFERENCE = 2 * Math.PI * 28;
@@ -49,17 +45,6 @@ const BOSS_PROMPT_SVGS = {
   heal: `<svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="19" fill="rgba(10,74,34,0.9)" stroke="currentColor" stroke-width="3.2"/><path d="M24 13 L24 35 M13 24 L35 24" stroke="#eafff1" stroke-width="5.2" stroke-linecap="round"/></svg>`
 };
 
-const CARDINAL_LABELS = {
-  0: 'N',
-  45: 'NE',
-  90: 'E',
-  135: 'SE',
-  180: 'S',
-  225: 'SW',
-  270: 'W',
-  315: 'NW'
-};
-
 function formatClock(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds));
   const mins = Math.floor(s / 60);
@@ -95,9 +80,6 @@ export class HudController {
 
     // HUD elements
     this.hudEl = document.getElementById('hud');
-    this.compassTrack = document.getElementById('compass-track');
-    this.compassFrame = this.compassTrack.parentElement;
-    this.headingEl = document.getElementById('hud-heading');
 
     this.arenaStatusBar = document.getElementById('arena-status-bar');
     this.waveKickerEl = document.getElementById('hud-wave-kicker');
@@ -147,10 +129,7 @@ export class HudController {
     this.hpValEl = document.getElementById('hud-hp');
     this.hpMaxEl = document.getElementById('hud-hp-max');
     this.weaponActiveLabel = document.getElementById('weapon-active-label');
-    this.modeSlotEls = Array.from(document.querySelectorAll('.weapon-slot'));
-    this.stanceEl = document.getElementById('hud-stance');
-    this.shoulderEl = document.getElementById('hud-shoulder');
-    this.killsBadgeEl = document.getElementById('hud-kills-badge');
+    this.modeSlotEls = Array.from(document.querySelectorAll('#mode-slots .weapon-slot'));
 
     // Bottom-Center Circular Ability Orbs
     this.abPrimary = {
@@ -278,38 +257,9 @@ export class HudController {
     this._victoryParticles = [];
     this._victoryResizeHandler = null;
 
-    this._buildCompassStrip();
     this._syncControlsFromSettings();
     this._bindEvents();
     this._syncMenuPresentation();
-  }
-
-  _buildCompassStrip() {
-    const frag = document.createDocumentFragment();
-    for (let loop = 0; loop < 3; loop++) {
-      for (let i = 0; i < COMPASS_FULL_TICKS; i++) {
-        const deg = i * COMPASS_TICK_DEG;
-        const tick = document.createElement('div');
-        tick.className = 'compass-tick';
-
-        const cardinal = CARDINAL_LABELS[deg];
-        if (cardinal) {
-          tick.classList.add('is-cardinal');
-          const lbl = document.createElement('span');
-          lbl.className = 'compass-label';
-          lbl.textContent = cardinal;
-          tick.appendChild(lbl);
-        } else if (deg % 15 === 0) {
-          tick.classList.add('is-major');
-          const lbl = document.createElement('span');
-          lbl.className = 'compass-label';
-          lbl.textContent = String(deg).padStart(3, '0');
-          tick.appendChild(lbl);
-        }
-        frag.appendChild(tick);
-      }
-    }
-    this.compassTrack.appendChild(frag);
   }
 
   _syncControlsFromSettings() {
@@ -1295,25 +1245,12 @@ export class HudController {
     lockTargetPos = null,
     nearBonfire = false
   ) {
-    // 1. Compass scrolling
-    let deg = ((-cameraYaw * 180) / Math.PI) % 360;
-    if (deg < 0) deg += 360;
-
-    const frameHalf = this.compassFrame.clientWidth * 0.5;
-    const tickOffsetPx = (deg / COMPASS_TICK_DEG) * COMPASS_TICK_PX;
-    const translateX = frameHalf - (COMPASS_FULL_PX + tickOffsetPx + COMPASS_TICK_PX * 0.5);
-    this.compassTrack.style.transform = `translate3d(${translateX.toFixed(1)}px, 0, 0)`;
-
-    const roundedDeg = Math.round(deg) % 360;
-    this.headingEl.textContent = `${String(roundedDeg).padStart(3, '0')}°`;
-
-    // 2. Arena Wave, Enemies, Survival Clock, Boss Countdown & Score (adapts for Test Arena Sandbox!)
+    // 1. Arena Wave, Enemies, Survival Clock, Boss Countdown & Score (adapts for Test Arena Sandbox!)
     if (waveState) {
       const isSandbox = waveState.mode === 'sandbox';
       const bossActive = waveState.activeBossCount > 0;
 
       this.timeEl.textContent = formatClock(waveState.survivalTime);
-      this.killsBadgeEl.textContent = `LEŞ: ${waveState.kills}`;
 
       if (isSandbox) {
         this.waveEl.textContent = 'TEST ARENA';
@@ -1380,12 +1317,15 @@ export class HudController {
       this.hpMaxEl.textContent = String(Math.ceil(maxHp));
     }
 
-    // 4. Bottom-Left Weapon Mode Icon Highlight (1 / 2 / 3) & Active Weapon Title
+    // 4. Bottom-Left 4-Slot Diamond Weapon Reliquary Highlight & Active Weapon Title
     const mode = playerState.weaponMode;
     const isSwordOnly = Boolean(playerState.swordOnly);
+    const activeMode = isSwordOnly ? 1 : mode;
     for (const el of this.modeSlotEls) {
       const m = Number(el.dataset.mode);
-      el.classList.toggle('is-active', m === mode);
+      const isEmpty = el.classList.contains('is-empty') || (isSwordOnly && m !== 1);
+      el.classList.toggle('is-active', m === activeMode && !isEmpty);
+      el.classList.toggle('is-ember', isSwordOnly && m === 1);
     }
     if (this.weaponActiveLabel) {
       const title = isSwordOnly
@@ -1586,78 +1526,7 @@ export class HudController {
       tint: isLocked ? 'crimson' : ''
     });
 
-    // 6. Stance Badge
-    let stanceLabel = 'STD';
-    if (playerState.isGrabbedByBoss) {
-      stanceLabel = 'GRABBED!';
-    } else if (playerState.isBossThrown) {
-      stanceLabel = 'THROWN!';
-    } else if (hookState?.isGrappling) {
-      stanceLabel = 'GRAPPLE';
-    } else if (hookState?.state === 'bursting') {
-      stanceLabel = 'SNIPER!';
-    } else if (hookState?.isHoldingParts) {
-      stanceLabel = hookState.isCharging
-        ? `SNIPER·${Math.round(hookState.chargeRatio * 100)}%`
-        : 'BURST·3';
-    } else if (hookState?.isHolding) {
-      stanceLabel = hookState.isCharging
-        ? `FLING·${Math.round(hookState.chargeRatio * 100)}%`
-        : `HOOK·${hookState.bitesRemaining}/3`;
-    } else if (hookState?.isActive) {
-      stanceLabel = 'HOOK';
-    } else if (playerState.isDrinkingEstus) {
-      stanceLabel = 'ESTUS';
-    } else if (playerState.isDashing) {
-      stanceLabel = 'DASH';
-    } else if (playerState.isShieldActive) {
-      stanceLabel = 'SNOW·ORB';
-    } else if (playerState.isStaffChanneling) {
-      stanceLabel = 'ELF·CAST';
-    } else if (playerState.isAttacking) {
-      stanceLabel = playerState.attackIsFinisher ? 'FINISH' : `LGT·${playerState.attackComboStep}`;
-    } else if (playerState.isParrying) {
-      stanceLabel = 'PARRY';
-    } else if (playerState.isRocketJumping) {
-      stanceLabel = 'RKT·JMP';
-    } else if (!playerState.isGrounded) {
-      stanceLabel = 'AIR';
-    } else if (playerState.weaponMode === 3) {
-      stanceLabel = 'STAFF';
-    } else if (playerState.weaponMode === 2) {
-      stanceLabel = 'RIFLE';
-    } else if (playerState.isGuarding) {
-      stanceLabel = 'GUARD';
-    } else if (playerState.isCrouching) {
-      stanceLabel = 'CRH';
-    } else if (playerState.isSprinting) {
-      stanceLabel = 'SPR';
-    }
-
-    if (this.stanceEl.textContent !== stanceLabel) {
-      this.stanceEl.textContent = stanceLabel;
-    }
-    this.stanceEl.classList.toggle(
-      'is-highlight',
-      Boolean(
-        playerState.isGrabbedByBoss ||
-          playerState.isBossThrown ||
-          hookState?.isActive ||
-          playerState.isAttacking ||
-          playerState.isParrying ||
-          playerState.isRocketJumping ||
-          playerState.isDashing ||
-          playerState.isShieldActive ||
-          playerState.isStaffChanneling
-      )
-    );
-
-    const shoulderText = shoulderSide >= 0 ? 'SHD:R' : 'SHD:L';
-    if (this.shoulderEl.textContent !== shoulderText) {
-      this.shoulderEl.textContent = shoulderText;
-    }
-
-    // 7. Reticle & Circular 1.0s Hook Fling Charge Ring
+    // 6. Reticle & Circular 1.0s Hook Fling Charge Ring
     this.reticleEl.classList.toggle('is-aiming', playerState.isAiming);
     this.reticleEl.classList.toggle('is-sprinting', playerState.isSprinting && !playerState.isAiming);
     this.reticleEl.classList.toggle('is-hook-active', Boolean(hookState?.isHolding));

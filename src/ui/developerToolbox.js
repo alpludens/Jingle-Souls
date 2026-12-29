@@ -408,9 +408,9 @@ export function initDeveloperToolbox(app) {
     const faviconEl = document.getElementById('app-favicon');
     const rootStyle = document.documentElement.style;
 
-    const variantId = state.logo_variant || 'bonfire_blade';
+    const variantId = state.logo_variant || 'dark_bell';
     const frameMode = state.logo_frame === 'medallion' ? 'medallion' : 'floating';
-    const sizePx = Number.isFinite(Number(state.logo_size)) ? Number(state.logo_size) : 148;
+    const sizePx = Number.isFinite(Number(state.logo_size)) ? Number(state.logo_size) : 220;
     const glowVal = Number.isFinite(Number(state.logo_glow)) ? Number(state.logo_glow) : 1.0;
 
     rootStyle.setProperty('--menu-logo-size', `${Math.round(sizePx)}px`);
@@ -2413,13 +2413,13 @@ export function initDeveloperToolbox(app) {
               ${buildSectionHeader(
                 'Aktif Amblem Önizleme',
                 ICONS.image,
-                `<span class="dev-toolbox-status-pill" id="dtb-logo-code-pill">#1</span>`
+                `<span class="dev-toolbox-status-pill" id="dtb-logo-code-pill">#4</span>`
               )}
               <div class="dev-toolbox-logo-stage">
                 <div class="dev-toolbox-logo-stage-frame" id="dtb-logo-stage-frame">
-                  <img class="dev-toolbox-logo-stage-img" id="dtb-logo-stage-img" src="/logos/bonfire-blade-cutout.png" alt="Logo önizleme" draggable="false" />
+                  <img class="dev-toolbox-logo-stage-img" id="dtb-logo-stage-img" src="/logos/dark-bell-cutout.png" alt="Logo önizleme" draggable="false" />
                 </div>
-                <div class="dev-toolbox-logo-stage-caption" id="dtb-logo-stage-caption">#1 · BONFIRE + EĞRİ KILIÇ</div>
+                <div class="dev-toolbox-logo-stage-caption" id="dtb-logo-stage-caption">#4 · KARANLIK ÇATLAK ÇAN</div>
               </div>
             </div>
 
@@ -2487,7 +2487,7 @@ export function initDeveloperToolbox(app) {
         const frameBtns = Array.from(container.querySelectorAll('[data-logo-frame]'));
 
         const refreshLogoUI = () => {
-          const variantId = liveMath.logo_variant || 'bonfire_blade';
+          const variantId = liveMath.logo_variant || 'dark_bell';
           const frameMode = liveMath.logo_frame === 'medallion' ? 'medallion' : 'floating';
           const concept = getSelectedLogoConcept(variantId);
 
