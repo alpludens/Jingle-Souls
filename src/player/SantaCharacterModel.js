@@ -242,15 +242,16 @@ function createSantaCapeTexture() {
 // Combines heavy lined-velvet dynamics (partial root-motion carry, exponential drag) with
 // a strict back-hemisphere clearance shield, vertical anti-flip cap, and continuous 3D
 // plush fur hem bolster so the cape billows heroically without ever clipping or flipping.
-class SantaCapeCloth {
-  constructor(scene, matFur) {
+export class SantaCapeCloth {
+  constructor(scene, matFur, options = {}) {
     this.scene = scene;
-    this.cols = 9;
-    this.rows = 13;
+    this.cols = options.cols ?? 9;
+    this.rows = options.rows ?? 13;
     this.count = this.cols * this.rows;
-    this.length = 0.88;
-    this.topHalfWidth = 0.21;
-    this.bottomHalfWidth = 0.38;
+    this.length = options.length ?? 0.88;
+    this.topHalfWidth = options.topHalfWidth ?? 0.21;
+    this.bottomHalfWidth = options.bottomHalfWidth ?? 0.38;
+    this.hasFurHem = options.hasFurHem ?? true;
 
     this.pos = new Float32Array(this.count * 3);
     this.prev = new Float32Array(this.count * 3);
@@ -343,59 +344,69 @@ class SantaCapeCloth {
     geo.setIndex(indices);
     geo.computeVertexNormals();
 
-    this.texture = createSantaCapeTexture();
-    this.material = new THREE.MeshStandardMaterial({
+    this.texture = options.texture ?? createSantaCapeTexture();
+    const matConfig = {
       map: this.texture,
-      roughness: 0.74,
-      metalness: 0.05,
-      emissive: 0x280409,
-      emissiveIntensity: 0.36,
+      roughness: options.roughness ?? 0.74,
+      metalness: options.metalness ?? 0.05,
+      emissive: options.emissive ?? 0x280409,
+      emissiveIntensity: options.emissiveIntensity ?? 0.36,
       side: THREE.DoubleSide
-    });
+    };
+    if (options.emissiveMap) {
+      matConfig.emissiveMap = options.emissiveMap;
+    }
+    if (options.alphaTest) {
+      matConfig.alphaTest = options.alphaTest;
+    }
+    this.material = new THREE.MeshStandardMaterial(matConfig);
 
     this.mesh = new THREE.Mesh(geo, this.material);
-    this.mesh.name = 'SantaFlowingCape';
+    this.mesh.name = options.meshName ?? 'SantaFlowingCape';
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
 
-    // Continuous 3D plush snow-white fur bolster tube seamlessly tracing the bottom hem!
-    this.hemCurvePts = 17;
-    this.hemRadSegs = 8;
-    const hemVertCount = this.hemCurvePts * this.hemRadSegs;
-    this.hemPos = new Float32Array(hemVertCount * 3);
-    const hemIndices = [];
-    for (let i = 0; i < this.hemCurvePts - 1; i++) {
-      for (let j = 0; j < this.hemRadSegs; j++) {
-        const jNext = (j + 1) % this.hemRadSegs;
-        const a = i * this.hemRadSegs + j;
-        const b = a + this.hemRadSegs;
-        const c = i * this.hemRadSegs + jNext;
-        const d = c + this.hemRadSegs;
-        hemIndices.push(a, c, b);
-        hemIndices.push(c, d, b);
+    // Continuous 3D plush snow-white fur bolster tube seamlessly tracing the bottom hem (Santa only)
+    this.hemFurMesh = null;
+    if (this.hasFurHem && matFur) {
+      this.hemCurvePts = 17;
+      this.hemRadSegs = 8;
+      const hemVertCount = this.hemCurvePts * this.hemRadSegs;
+      this.hemPos = new Float32Array(hemVertCount * 3);
+      const hemIndices = [];
+      for (let i = 0; i < this.hemCurvePts - 1; i++) {
+        for (let j = 0; j < this.hemRadSegs; j++) {
+          const jNext = (j + 1) % this.hemRadSegs;
+          const a = i * this.hemRadSegs + j;
+          const b = a + this.hemRadSegs;
+          const c = i * this.hemRadSegs + jNext;
+          const d = c + this.hemRadSegs;
+          hemIndices.push(a, c, b);
+          hemIndices.push(c, d, b);
+        }
       }
+      const hemGeo = new THREE.BufferGeometry();
+      this.hemPosAttr = new THREE.BufferAttribute(this.hemPos, 3);
+      this.hemPosAttr.setUsage(THREE.DynamicDrawUsage);
+      hemGeo.setAttribute('position', this.hemPosAttr);
+      hemGeo.setIndex(hemIndices);
+      hemGeo.computeVertexNormals();
+
+      this.hemFurMesh = new THREE.Mesh(hemGeo, matFur);
+      this.hemFurMesh.name = 'SantaCapeFurHem';
+      this.hemFurMesh.castShadow = true;
+      this.hemFurMesh.receiveShadow = true;
+      this.hemFurMesh.frustumCulled = false;
+      this.scene.add(this.hemFurMesh);
+
+      this._hemSamples = Array.from({ length: this.hemCurvePts }, () => new THREE.Vector3());
+      this._hemTang = new THREE.Vector3();
+      this._hemN1 = new THREE.Vector3();
+      this._hemN2 = new THREE.Vector3();
+      this._upRef = new THREE.Vector3(0, 1, 0);
     }
-    const hemGeo = new THREE.BufferGeometry();
-    this.hemPosAttr = new THREE.BufferAttribute(this.hemPos, 3);
-    this.hemPosAttr.setUsage(THREE.DynamicDrawUsage);
-    hemGeo.setAttribute('position', this.hemPosAttr);
-    hemGeo.setIndex(hemIndices);
-    hemGeo.computeVertexNormals();
-
-    this.hemFurMesh = new THREE.Mesh(hemGeo, matFur);
-    this.hemFurMesh.name = 'SantaCapeFurHem';
-    this.hemFurMesh.castShadow = true;
-    this.hemFurMesh.receiveShadow = true;
-    this.hemFurMesh.frustumCulled = false;
-    this.scene.add(this.hemFurMesh);
-
-    this._hemSamples = Array.from({ length: this.hemCurvePts }, () => new THREE.Vector3());
-    this._hemTang = new THREE.Vector3();
-    this._hemN1 = new THREE.Vector3();
-    this._hemN2 = new THREE.Vector3();
-    this._upRef = new THREE.Vector3(0, 1, 0);
 
     this.initialized = false;
     this.prevCenter = new THREE.Vector3();
@@ -469,7 +480,19 @@ class SantaCapeCloth {
     this.initialized = true;
   }
 
+  setVisible(visible) {
+    const show = Boolean(visible);
+    this.mesh.visible = show;
+    if (this.hemFurMesh) {
+      this.hemFurMesh.visible = show;
+    }
+    if (show) {
+      this.initialized = false;
+    }
+  }
+
   _updateHemFurTube() {
+    if (!this.hemFurMesh) return;
     const bottomRowOffset = (this.rows - 1) * this.cols;
     const maxCol = this.cols - 1;
 
@@ -874,6 +897,9 @@ export class SantaCharacterModel {
     this.airBlend = 0;
     this.grabbedBlend = 0;
     this.thrownBlend = 0;
+    this.estusBlend = 0;
+    this.estusFlask = null;
+    this.carrySwordYawOffset = 0;
     this.landCompression = 0;
     this.breathTime = 0;
     this.bankAngle = 0;
@@ -985,6 +1011,13 @@ export class SantaCharacterModel {
     this._tmpArmEuler = new THREE.Euler(0, 0, 0, 'XYZ');
     this._carryGripVec = new THREE.Vector3();
 
+    this._initMaterials();
+    this._buildContactShadow();
+    this._buildRig();
+    this.capeCloth = this._buildCape();
+  }
+
+  _initMaterials() {
     // Classic Santa Material Palette (vivid festive crimson, snow-white fur, warm skin, black leather & gleaming gold)
     this.matSantaCrimson = new THREE.MeshStandardMaterial({
       color: 0xcf1826,
@@ -1053,10 +1086,29 @@ export class SantaCharacterModel {
       roughness: 0.24,
       metalness: 0.62
     });
+  }
 
-    this._buildContactShadow();
-    this._buildRig();
-    this.capeCloth = new SantaCapeCloth(this.scene, this.matSantaTrim);
+  _buildCape() {
+    return new SantaCapeCloth(this.scene, this.matSantaTrim);
+  }
+
+  setVisible(visible) {
+    const show = Boolean(visible);
+    this.root.visible = show;
+    if (this.contactShadow) {
+      this.contactShadow.visible = show;
+    }
+    this.capeCloth?.setVisible?.(show);
+    this.sword?.setVisible?.(show);
+    if (this.estusFlask && !show) {
+      this.estusFlask.visible = false;
+    }
+    if (show) {
+      this._hatInitialized = false;
+      this._footRootInitialized = false;
+      this.feet[0].initialized = false;
+      this.feet[1].initialized = false;
+    }
   }
 
   _buildContactShadow() {
@@ -1942,6 +1994,10 @@ export class SantaCharacterModel {
     this.airBlend = damp(this.airBlend, isGrounded ? 0 : 1, 10, dt);
     this.grabbedBlend = damp(this.grabbedBlend, isGrabbedByBoss ? 1 : 0, 22, dt);
     this.thrownBlend = damp(this.thrownBlend, isBossThrown ? 1 : 0, 18, dt);
+    this.estusBlend = damp(this.estusBlend, state.isDrinkingEstus ? 1 : 0, 16, dt);
+    if (this.estusFlask) {
+      this.estusFlask.visible = this.estusBlend > 0.08 && this.root.visible;
+    }
     this.breathTime += dt;
 
     // Exact ground-distance gait phase (1:1 coupled with actual world displacement so feet never slide!)
@@ -2247,8 +2303,10 @@ export class SantaCharacterModel {
     this.hatSpringX = THREE.MathUtils.clamp(this.hatSpringX + this.hatVelX * hatDt, -0.45, 0.92);
     this.hatSpringZ = THREE.MathUtils.clamp(this.hatSpringZ + this.hatVelZ * hatDt, -0.62, 0.62);
 
-    this.hoodTail.rotation.x = this.hatSpringX;
-    this.hoodTail.rotation.z = this.hatSpringZ;
+    if (this.hoodTail) {
+      this.hoodTail.rotation.x = this.hatSpringX;
+      this.hoodTail.rotation.z = this.hatSpringZ;
+    }
 
     // =========================================================================
     // WORLD-SPACE FOOT-LOCKED 3D 2-BONE LEG IK (ZERO FOOT-SLIDING!)
@@ -2956,16 +3014,35 @@ export class SantaCharacterModel {
       lElbX = THREE.MathUtils.lerp(lElbX, -0.52, ragdollArmW);
     }
 
+    // 5B. Layer Dark Souls Estus Flask drink pose (left gauntlet lifts glowing flask to visor, right arm lowers Claymore)
+    const estusW = this.estusBlend * (1 - ragdollArmW);
+    if (estusW > 0.005) {
+      const chugTilt = Math.sin(Math.min(1, (state.estusDrinkProgress ?? 0.5)) * Math.PI);
+      rShX = THREE.MathUtils.lerp(rShX, 0.24, estusW);
+      rShY = THREE.MathUtils.lerp(rShY, -0.14, estusW);
+      rShZ = THREE.MathUtils.lerp(rShZ, -0.26, estusW);
+      rElbX = THREE.MathUtils.lerp(rElbX, -0.45, estusW);
+      swX = THREE.MathUtils.lerp(swX, 1.35, estusW);
+      swY = THREE.MathUtils.lerp(swY, 0.15, estusW);
+      swZ = THREE.MathUtils.lerp(swZ, -0.22, estusW);
+
+      lShX = THREE.MathUtils.lerp(lShX, -1.28 - chugTilt * 0.24, estusW);
+      lShY = THREE.MathUtils.lerp(lShY, -0.42, estusW);
+      lShZ = THREE.MathUtils.lerp(lShZ, -0.28, estusW);
+      lElbX = THREE.MathUtils.lerp(lElbX, -1.68 - chugTilt * 0.25, estusW);
+    }
+
     // 6. Mode 1 Two-Handed Upright Carry (slightly right of right shoulder!) + Two-Handed Slash IK:
     //    Both hands stay locked onto the sword hilt via 2-bone Arm IK across stance, running, AND all 3 combo swings!
-    const twoHandSlashW = slash ? slashW * (1 - ragdollArmW) : 0;
+    const twoHandSlashW = slash ? slashW * (1 - ragdollArmW) * (1 - estusW) : 0;
     const twoHandCarryW =
       (1 - this.guardBlend) *
       (1 - slashW) *
       (1 - this.rifleBlend) *
       (1 - this.hookBlend) *
       (1 - this.staffBlend) *
-      (1 - ragdollArmW);
+      (1 - ragdollArmW) *
+      (1 - estusW);
     const twoHandTotalW = Math.min(1, twoHandCarryW + twoHandSlashW);
 
     if (twoHandTotalW > 0.0005) {
@@ -2990,7 +3067,8 @@ export class SantaCharacterModel {
           fwdZ * (0.075 + subtleNod) + rightZ * 0.035
         )
         .normalize();
-      this._carryFwdWorld.set(fwdX, 0, fwdZ);
+      const carryFwdYaw = steadyYaw + (this.carrySwordYawOffset || 0);
+      this._carryFwdWorld.set(Math.sin(carryFwdYaw), 0, Math.cos(carryFwdYaw));
       this._carryFwdWorld
         .addScaledVector(this._carryUpWorld, -this._carryFwdWorld.dot(this._carryUpWorld))
         .normalize();

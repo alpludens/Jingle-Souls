@@ -1023,14 +1023,28 @@ export class GrinchBossSystem {
   _checkSwordHits(playerState) {
     if (!playerState.attackIsHitWindow) return;
 
-    const { position, yaw, attackId, attackComboStep = 1, attackDamage, attackIsFinisher } = playerState;
+    const {
+      position,
+      yaw,
+      attackId,
+      attackComboStep = 1,
+      attackDamage,
+      attackIsFinisher,
+      attackReach,
+      swordOnly
+    } = playerState;
     this._tmpForward.set(Math.sin(yaw), 0, Math.cos(yaw));
 
     for (const boss of this.monsters) {
       if (boss.state === 'dead' || boss.isRemoved) continue;
       if (boss.lastHitAttackId === attackId) continue;
 
-      const hitReach = (attackIsFinisher ? 3.6 : 3.15) + 1.15 * boss.scale;
+      const baseReach = Number.isFinite(attackReach)
+        ? attackReach + 0.10
+        : attackIsFinisher
+          ? 3.6
+          : 3.15;
+      const hitReach = baseReach + 1.15 * boss.scale;
       this._tmpDiff.subVectors(boss.position, position);
       const dy = Math.abs(this._tmpDiff.y);
       this._tmpDiff.y = 0;
@@ -1055,7 +1069,27 @@ export class GrinchBossSystem {
       // Pull contact slightly toward Santa so sparks & cleave flash read cleanly on Grinch's front torso!
       hitPos.addScaledVector(this._tmpForward, -0.55 * boss.scale);
       const killed = boss.applyDamage(attackDamage, impulse);
-      if (killed) this._reportKill(boss);
+      if (killed) {
+        this._reportKill(boss);
+      } else if (swordOnly && attackIsFinisher && boss.state === 'move_heal') {
+        // Sword-only Dark Souls character counterplay: Combo 3 Heavy Finisher shatters Grinch's heal!
+        if (boss.grabbedDeer && boss.grabbedDeer.state === 'levitated') {
+          boss.grabbedDeer.state = 'idle';
+          boss.grabbedDeer.velocity.set(this._tmpForward.x * 4, 2.5, this._tmpForward.z * 4);
+        }
+        boss.grabbedDeer = null;
+        boss.healTargetDeer = null;
+        boss.activePrompt = null;
+        boss.promptProgress = 0;
+        boss.state = 'stagger';
+        boss.subPhase = 'main';
+        boss.stateTimer = 1.65;
+        boss.staggerDuration = 1.65;
+        boss.hitFlashTimer = 0.34;
+        boss.distinctMovesSinceHeal.clear();
+        boss.playClip('Idle', { loop: true, fade: 0.12, timeScale: 0.45 });
+        this.onBossEvent?.({ kind: 'heal_interrupted', worldPos: hitPos, boss });
+      }
 
       const sideSign = attackIsFinisher ? 0.35 : attackComboStep === 2 ? -1 : 1;
       const rightX = -this._tmpForward.z;

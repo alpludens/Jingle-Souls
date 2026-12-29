@@ -33,7 +33,8 @@ const ABILITY_SVGS = {
   candy: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="9.5" width="11" height="9" rx="4.5" transform="rotate(-32 14 14)"/><path d="M5 17 L8.5 16.5 L7.5 20.5 Z"/><path d="M23 11 L19.5 11.5 L20.5 7.5 Z"/></svg>`,
   rocket: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5 C21 5 23 7 23 10 L14 19 L9 14 L18 5 Z"/><path d="M9 14 L5 15 L8 19 L9 23 L14 19"/><path d="M5 23 L8 20" stroke-width="2.3"/></svg>`,
   elves: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19 C9 12 13 7 20 5 L18 19 Z"/><path d="M5 19 L19 19" stroke-width="2.5"/><circle cx="21.5" cy="5.5" r="1.8" fill="currentColor" stroke="none"/><path d="M7 9 L9 9 M8 8 L8 10 M22 14 L24 14 M23 13 L23 15" stroke-width="1.6"/></svg>`,
-  snow_orb: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19 A8.5 8.5 0 1 1 22 19"/><path d="M5 20 L23 20 L21.5 24 L6.5 24 Z"/><circle cx="11" cy="11" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"/></svg>`
+  snow_orb: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19 A8.5 8.5 0 1 1 22 19"/><path d="M5 20 L23 20 L21.5 24 L6.5 24 Z"/><circle cx="11" cy="11" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
+  estus: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 L17 4 M12 4 L12 8 L8.5 12.5 C7.5 14 7.5 17 8.5 19 L10.5 23 L17.5 23 L19.5 19 C20.5 17 20.5 14 19.5 12.5 L16 8 L16 4"/><path d="M9.5 16.5 Q14 14.5 18.5 16.5 L17 22 L11 22 Z" fill="currentColor" opacity="0.55" stroke="none"/><path d="M14 10.5 L14 13.5" stroke-width="1.7"/></svg>`
 };
 
 // Text-free iconic overhead prompts for Grinch Boss telegraphs
@@ -71,6 +72,7 @@ export class HudController {
     this.settings = { ...initialSettings };
     this.callbacks = callbacks;
     this.gameMode = 'endless'; // 'endless' | 'sandbox'
+    this.characterId = 'santa'; // 'santa' | 'ashen_knight'
     this.hasStartedOnce = false;
     this.menuView = 'main'; // 'main' | 'settings' | 'controls'
     this.activeSettingsTab = 'general'; // 'general' | 'shaders'
@@ -128,6 +130,7 @@ export class HudController {
     this.floatingLayer = document.getElementById('floating-layer');
     this.toastEl = document.getElementById('hud-toast');
     this.bonfirePromptEl = document.getElementById('bonfire-prompt');
+    this.bonfirePromptTextEl = document.getElementById('bonfire-prompt-text');
     this.damageVignetteEl = document.getElementById('damage-vignette');
     this.frostVignetteEl = document.getElementById('frost-vignette');
     this.milkVeilEl = document.getElementById('milk-veil');
@@ -138,6 +141,7 @@ export class HudController {
     this.hintsEl = document.getElementById('hud-hints');
 
     this.santaHpWrap = document.getElementById('santa-hp-wrap');
+    this.hpLabelEl = document.getElementById('hud-hp-label');
     this.hpBarTrail = document.getElementById('hp-bar-trail');
     this.hpBarFill = document.getElementById('hp-bar-fill');
     this.hpValEl = document.getElementById('hud-hp');
@@ -170,7 +174,8 @@ export class HudController {
       ring: document.getElementById('ab-hook-ring'),
       icon: document.getElementById('ab-hook-icon'),
       cd: document.getElementById('ab-hook-cd'),
-      name: document.getElementById('ab-hook-name')
+      name: document.getElementById('ab-hook-name'),
+      lastIconKey: 'hook'
     };
     this.abDash = {
       root: document.getElementById('ab-dash'),
@@ -202,6 +207,7 @@ export class HudController {
     this.controlsViewEl = document.getElementById('menu-view-controls');
     this.settingsBackBtn = document.getElementById('btn-settings-back');
     this.controlsBackBtn = document.getElementById('btn-controls-back');
+    this.charCardBtns = Array.from(document.querySelectorAll('#character-selector .char-card'));
     this.menuItems = Array.from(document.querySelectorAll('#menu-view-main .menu-item'));
 
     this.fogSlider = document.getElementById('slider-fog');
@@ -246,6 +252,7 @@ export class HudController {
 
     // Game Over Overlay
     this.gameoverEl = document.getElementById('gameover-overlay');
+    this.gameoverTitleEl = document.getElementById('gameover-title');
     this.gameoverKickerEl = document.getElementById('gameover-kicker');
     this.gameoverSubtitleEl = document.getElementById('gameover-subtitle');
     this.goWaveLabelEl = document.getElementById('go-wave-label');
@@ -329,7 +336,7 @@ export class HudController {
 
     this.audioToggle.checked = this.settings.audioEnabled;
     if (this.musicToggle) {
-      this.musicToggle.checked = this.settings.musicEnabled ?? true;
+      this.musicToggle.checked = this.settings.musicEnabled ?? false;
     }
 
     this.syncShaderControls(this.settings);
@@ -611,6 +618,15 @@ export class HudController {
       this.setMenuView('main');
     });
 
+    for (const card of this.charCardBtns) {
+      card.addEventListener('click', () => {
+        const id = card.dataset.character;
+        if (!id || id === this.characterId) return;
+        this.callbacks.onMenuConfirm?.();
+        this.callbacks.onSelectCharacter?.(id);
+      });
+    }
+
     this.settingsViewEl?.addEventListener('click', (e) => {
       if (e.target === this.settingsViewEl) {
         this.callbacks.onMenuBack?.();
@@ -697,6 +713,13 @@ export class HudController {
       } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
         e.preventDefault();
         this._setSelectedMenuIndex(this.selectedMenuIndex + 1, { playSound: true });
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD') {
+        if (this.charCardBtns.length > 1) {
+          e.preventDefault();
+          const nextId = this.characterId === 'santa' ? 'ashen_knight' : 'santa';
+          this.callbacks.onMenuHover?.();
+          this.callbacks.onSelectCharacter?.(nextId);
+        }
       } else if (e.code === 'Enter' || e.code === 'Space') {
         const visible = this._getVisibleMenuItems();
         const active = visible[this.selectedMenuIndex];
@@ -824,6 +847,31 @@ export class HudController {
         this._syncControlsFromSettings();
       }
     });
+  }
+
+  setCharacter(characterId = 'santa', profile = null) {
+    this.characterId = characterId === 'ashen_knight' ? 'ashen_knight' : 'santa';
+    const isSwordOnly = Boolean(profile?.swordOnly ?? this.characterId === 'ashen_knight');
+    const displayName = profile?.name ?? (isSwordOnly ? 'KÜLLÜ ŞÖVALYE' : 'SANTA CLAUS');
+
+    this.hudEl?.classList.toggle('is-sword-only', isSwordOnly);
+    if (this.hpLabelEl) {
+      this.hpLabelEl.textContent = displayName;
+    }
+    if (this.gameoverTitleEl) {
+      this.gameoverTitleEl.textContent = isSwordOnly ? 'KÜLLÜ ŞÖVALYE DÜŞTÜ' : 'SANTA YENİLDİ';
+    }
+    if (this.bonfirePromptTextEl) {
+      this.bonfirePromptTextEl.textContent = isSwordOnly
+        ? 'BONFIRE · ATEŞTE DİNLEN (CAN & ESTUS YENİLE)'
+        : 'KURABİYE ADAM BONFIRE · SÜT LÜTFU (CAN YENİLE)';
+    }
+
+    for (const card of this.charCardBtns) {
+      const selected = card.dataset.character === this.characterId;
+      card.classList.toggle('is-selected', selected);
+      card.setAttribute('aria-checked', String(selected));
+    }
   }
 
   setGameMode(mode) {
@@ -1223,6 +1271,7 @@ export class HudController {
     orb.root.classList.toggle('is-disabled', state === 'disabled');
     orb.root.classList.toggle('is-frost', tint === 'frost');
     orb.root.classList.toggle('is-crimson', tint === 'crimson');
+    orb.root.classList.toggle('is-ember', tint === 'ember');
 
     if (orb.cd) {
       const txt = state === 'cooldown' && cdSeconds > 0.04 ? `${cdSeconds.toFixed(1)}s` : '';
@@ -1333,12 +1382,15 @@ export class HudController {
 
     // 4. Bottom-Left Weapon Mode Icon Highlight (1 / 2 / 3) & Active Weapon Title
     const mode = playerState.weaponMode;
+    const isSwordOnly = Boolean(playerState.swordOnly);
     for (const el of this.modeSlotEls) {
       const m = Number(el.dataset.mode);
       el.classList.toggle('is-active', m === mode);
     }
     if (this.weaponActiveLabel) {
-      const title = WEAPON_TITLES[mode] ?? WEAPON_TITLES[1];
+      const title = isSwordOnly
+        ? 'ASHEN CLAYMORE · BÜYÜK KILIÇ'
+        : WEAPON_TITLES[mode] ?? WEAPON_TITLES[1];
       if (this.weaponActiveLabel.textContent !== title) {
         this.weaponActiveLabel.textContent = title;
       }
@@ -1467,24 +1519,53 @@ export class HudController {
       });
     }
 
-    // 5C. Universal Extending Candy Cane Hook (F)
-    const hookActive = Boolean(hookState?.isActive);
-    const hookReady = Boolean(hookState?.hookReady);
-    const hookHolding = Boolean(hookState?.isHolding || hookState?.isHoldingParts);
-    const hookLabel = hookHolding
-      ? 'BIRAK'
-      : hookState?.isGrappling
-        ? 'GRAPPLE'
-        : hookActive
-          ? 'AKTİF'
-          : 'KANCA';
-    this._updateAbilityOrb(this.abHook, {
-      label: hookLabel,
-      ratio: hookActive ? 1 : hookState?.hookCooldownRatio ?? 1,
-      cdSeconds: hookState?.hookCooldownRemaining ?? 0,
-      state: hookActive ? 'active' : hookReady ? 'ready' : 'cooldown',
-      tint: hookHolding ? 'crimson' : ''
-    });
+    // 5C. Universal F Ability: Extending Candy Cane Hook (Santa) OR Dark Souls Estus Flask (Ashen Knight)
+    if (isSwordOnly) {
+      const charges = playerState.estusCharges ?? 0;
+      const maxCharges = Math.max(1, playerState.estusMax ?? 5);
+      const isDrinking = Boolean(playerState.isDrinkingEstus);
+      const cdRem = playerState.estusCooldownRemaining ?? 0;
+      const hasCharges = charges > 0;
+      this._updateAbilityOrb(this.abHook, {
+        iconKey: 'estus',
+        label: isDrinking ? 'İÇİLİYOR' : `ESTUS ${charges}/${maxCharges}`,
+        ratio: isDrinking
+          ? 1
+          : !hasCharges
+            ? 0
+            : cdRem > 0.05
+              ? playerState.estusCooldownRatio ?? 1
+              : charges / maxCharges,
+        cdSeconds: hasCharges && !isDrinking ? cdRem : 0,
+        state: isDrinking
+          ? 'active'
+          : !hasCharges
+            ? 'disabled'
+            : cdRem > 0.05
+              ? 'cooldown'
+              : 'ready',
+        tint: hasCharges ? 'ember' : ''
+      });
+    } else {
+      const hookActive = Boolean(hookState?.isActive);
+      const hookReady = Boolean(hookState?.hookReady);
+      const hookHolding = Boolean(hookState?.isHolding || hookState?.isHoldingParts);
+      const hookLabel = hookHolding
+        ? 'BIRAK'
+        : hookState?.isGrappling
+          ? 'GRAPPLE'
+          : hookActive
+            ? 'AKTİF'
+            : 'KANCA';
+      this._updateAbilityOrb(this.abHook, {
+        iconKey: 'hook',
+        label: hookLabel,
+        ratio: hookActive ? 1 : hookState?.hookCooldownRatio ?? 1,
+        cdSeconds: hookState?.hookCooldownRemaining ?? 0,
+        state: hookActive ? 'active' : hookReady ? 'ready' : 'cooldown',
+        tint: hookHolding ? 'crimson' : ''
+      });
+    }
 
     // 5D. Universal Dodge Dash (SHIFT)
     const dashCd = playerState.dashCooldownRemaining ?? 0;
@@ -1525,6 +1606,8 @@ export class HudController {
         : `HOOK·${hookState.bitesRemaining}/3`;
     } else if (hookState?.isActive) {
       stanceLabel = 'HOOK';
+    } else if (playerState.isDrinkingEstus) {
+      stanceLabel = 'ESTUS';
     } else if (playerState.isDashing) {
       stanceLabel = 'DASH';
     } else if (playerState.isShieldActive) {
@@ -1629,8 +1712,10 @@ export class HudController {
       this.dangerIndicatorEl.classList.remove('is-visible');
     }
 
-    // 9. Candy Cane Hook Target / Holding & 3-Bite / Sniper Burst Widget
-    if (hookState?.isHoldingParts) {
+    // 9. Candy Cane Hook Target / Holding & 3-Bite / Sniper Burst Widget (Santa only)
+    if (isSwordOnly) {
+      this.hookWidgetEl.classList.remove('is-visible', 'is-holding', 'is-compact', 'is-cooldown');
+    } else if (hookState?.isHoldingParts) {
       this.hookWidgetEl.classList.add('is-visible', 'is-holding');
       this.hookWidgetEl.classList.remove('is-compact', 'is-cooldown');
       this.hookPromptEl.textContent = hookState.isCharging

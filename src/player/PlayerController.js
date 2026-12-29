@@ -14,12 +14,46 @@ function signedAngleToward(current, target, preferredSign = 1) {
   return diff;
 }
 
-// Mode 1: Noel Sword Cane — 2 Light Attacks (0.50s, 30 dmg) -> 1 Heavy Finisher (0.75s, 45 dmg)
-const MODE1_ATTACKS = {
-  1: { duration: 0.50, damage: 30, lunge: 5.2, label: 'LGT·1', isFinisher: false },
-  2: { duration: 0.50, damage: 30, lunge: 5.4, label: 'LGT·2', isFinisher: false },
-  3: { duration: 0.75, damage: 45, lunge: 7.4, label: 'FINISH', isFinisher: true }
+// Playable Character Profiles
+export const CHARACTER_PROFILES = {
+  santa: {
+    id: 'santa',
+    name: 'SANTA CLAUS',
+    shortName: 'SANTA',
+    weaponName: 'NOEL SWORD CANE',
+    maxHp: 100,
+    swordOnly: false,
+    estusMax: 0,
+    estusHeal: 0,
+    reachLight: 3.05,
+    reachFinisher: 3.50,
+    attacks: {
+      1: { duration: 0.50, damage: 30, lunge: 5.2, label: 'LGT·1', isFinisher: false },
+      2: { duration: 0.50, damage: 30, lunge: 5.4, label: 'LGT·2', isFinisher: false },
+      3: { duration: 0.75, damage: 45, lunge: 7.4, label: 'FINISH', isFinisher: true }
+    }
+  },
+  ashen_knight: {
+    id: 'ashen_knight',
+    name: 'KÜLLÜ ŞÖVALYE',
+    shortName: 'ŞÖVALYE',
+    weaponName: 'ASHEN CLAYMORE',
+    maxHp: 120,
+    swordOnly: true,
+    estusMax: 5,
+    estusHeal: 50,
+    reachLight: 3.60,
+    reachFinisher: 4.20,
+    attacks: {
+      1: { duration: 0.52, damage: 38, lunge: 5.8, label: 'LGT·1', isFinisher: false },
+      2: { duration: 0.52, damage: 40, lunge: 6.0, label: 'LGT·2', isFinisher: false },
+      3: { duration: 0.78, damage: 65, lunge: 8.2, label: 'FINISH', isFinisher: true }
+    }
+  }
 };
+
+// Mode 1 fallback specs
+const MODE1_ATTACKS = CHARACTER_PROFILES.santa.attacks;
 
 // Waist twist, free-run torso bias & turn-in-place thresholds
 const WAIST_TURN_THRESHOLD = THREE.MathUtils.degToRad(50);
@@ -41,6 +75,21 @@ export class PlayerController {
     this.onPlayerDeath = options.onPlayerDeath ?? null;
     this.onDashStart = options.onDashStart ?? null;
     this.onBossWallSlam = options.onBossWallSlam ?? null;
+    this.onEstusStart = options.onEstusStart ?? null;
+
+    // Active Playable Character Profile ('santa' | 'ashen_knight')
+    this.characterId = 'santa';
+    this.characterProfile = CHARACTER_PROFILES.santa;
+    this.swordOnly = false;
+    this.estusMax = 0;
+    this.estusCharges = 0;
+    this.estusHealAmount = 0;
+    this.estusDrinkDuration = 0.92;
+    this.estusDrinkTimer = 0;
+    this.estusHealPending = false;
+    this.estusCooldownDuration = 1.25;
+    this.estusCooldown = 0;
+    this.estusWalkSpeed = 2.45;
 
     this.position = new THREE.Vector3(0, 0, 6.5);
     this.velocity = new THREE.Vector3(0, 0, 0);
@@ -147,8 +196,69 @@ export class PlayerController {
     this.snapToTerrain(0, 6.5);
   }
 
+  setCharacterProfile(characterId = 'santa') {
+    const profile = CHARACTER_PROFILES[characterId] ?? CHARACTER_PROFILES.santa;
+    const prevMaxHp = Math.max(1, this.maxHp);
+    const hpRatio = THREE.MathUtils.clamp(this.hp / prevMaxHp, 0, 1);
+
+    this.characterId = profile.id;
+    this.characterProfile = profile;
+    this.swordOnly = Boolean(profile.swordOnly);
+    this.maxHp = profile.maxHp;
+    this.hp = this.isDead ? 0 : Math.max(1, Math.round(this.maxHp * hpRatio));
+    this.estusMax = profile.estusMax ?? 0;
+    this.estusCharges = this.estusMax;
+    this.estusHealAmount = profile.estusHeal ?? 0;
+    this.estusDrinkTimer = 0;
+    this.estusHealPending = false;
+    this.estusCooldown = 0;
+
+    if (this.swordOnly) {
+      this.weaponMode = 1;
+      this.isAttacking = false;
+      this.attackTimer = 0;
+      this.attackQueued = false;
+    }
+    return profile;
+  }
+
+  refillEstus(amount = null) {
+    if (this.estusMax <= 0) return 0;
+    const before = this.estusCharges;
+    if (amount === null || amount === undefined) {
+      this.estusCharges = this.estusMax;
+    } else {
+      this.estusCharges = Math.min(this.estusMax, this.estusCharges + Math.max(0, amount));
+    }
+    return this.estusCharges - before;
+  }
+
+  triggerEstus() {
+    if (!this.swordOnly || this.estusMax <= 0) return { ok: false, reason: 'unavailable' };
+    if (this.isDead || this.isGrabbedByBoss || this.isBossThrown) return { ok: false, reason: 'locked' };
+    if (this.estusDrinkTimer > 0 || this.estusCooldown > 0.02) return { ok: false, reason: 'cooldown' };
+    if (this.estusCharges <= 0) return { ok: false, reason: 'empty' };
+    if (this.hp >= this.maxHp) return { ok: false, reason: 'full' };
+
+    this.cancelActiveSwordAction({ applyCooldown: false });
+    this.estusCharges = Math.max(0, this.estusCharges - 1);
+    this.estusDrinkTimer = this.estusDrinkDuration;
+    this.estusHealPending = true;
+    this.estusCooldown = this.estusCooldownDuration;
+    this.onEstusStart?.({
+      chargesRemaining: this.estusCharges,
+      maxCharges: this.estusMax,
+      healAmount: this.estusHealAmount
+    });
+    return { ok: true, chargesRemaining: this.estusCharges, maxCharges: this.estusMax };
+  }
+
   resetRun({ atBonfire = false } = {}) {
     this.hp = this.maxHp;
+    this.estusCharges = this.estusMax;
+    this.estusDrinkTimer = 0;
+    this.estusHealPending = false;
+    this.estusCooldown = 0;
     this.isDead = false;
     this.victoryProtected = false;
     this.invulnTimer = atBonfire ? 2.0 : 0.5;
@@ -218,10 +328,15 @@ export class PlayerController {
     this.frostSlowTimer = 0;
     this.bonfireRestTimer = 1.05;
     this.invulnTimer = Math.max(this.invulnTimer, 1.15);
+    this.refillEstus();
     return this.heal(this.maxHp);
   }
 
   setWeaponMode(mode) {
+    if (this.swordOnly) {
+      this.weaponMode = 1;
+      return mode === 1;
+    }
     if (mode !== 1 && mode !== 2 && mode !== 3) return false;
     if (this.weaponMode === mode) return true;
     this.weaponMode = mode;
@@ -542,7 +657,7 @@ export class PlayerController {
   }
 
   triggerAttack() {
-    if (this.weaponMode !== 1 || this.isDead || this.isGrabbedByBoss || this.isBossThrown) return;
+    if (this.weaponMode !== 1 || this.isDead || this.isGrabbedByBoss || this.isBossThrown || this.estusDrinkTimer > 0) return;
     if (this.isAttacking) {
       if (this.attackTimer / this.attackDuration >= 0.30) {
         this.attackQueued = true;
@@ -554,7 +669,8 @@ export class PlayerController {
   }
 
   _startSlashStep(step) {
-    const spec = MODE1_ATTACKS[step] ?? MODE1_ATTACKS[1];
+    const attackMap = this.characterProfile?.attacks ?? MODE1_ATTACKS;
+    const spec = attackMap[step] ?? attackMap[1];
     this.isAttacking = true;
     this.endParry({ applyCooldown: true, force: true, clearBuffer: true });
     this.attackComboStep = step;
@@ -585,6 +701,15 @@ export class PlayerController {
     this.dashTimer = Math.max(0, this.dashTimer - dt);
     this.parryCooldown = Math.max(0, this.parryCooldown - inputDt);
     this.parryBufferTimer = Math.max(0, this.parryBufferTimer - inputDt);
+    this.estusCooldown = Math.max(0, this.estusCooldown - dt);
+    if (this.estusDrinkTimer > 0) {
+      this.estusDrinkTimer = Math.max(0, this.estusDrinkTimer - dt);
+      const drinkProgress = 1.0 - this.estusDrinkTimer / Math.max(0.01, this.estusDrinkDuration);
+      if (this.estusHealPending && drinkProgress >= 0.34) {
+        this.estusHealPending = false;
+        this.heal(this.estusHealAmount);
+      }
+    }
     this.respawnAnimTimer = Math.max(0, this.respawnAnimTimer - dt);
     this.bonfireRestTimer = Math.max(0, this.bonfireRestTimer - dt);
     this.rifleRecoil = Math.max(0, this.rifleRecoil - dt * 5.2);
@@ -702,6 +827,8 @@ export class PlayerController {
         this.dashTimer = this.dashDuration;
         this.dashCooldown = this.dashCooldownDuration;
         this.dashInvulnTimer = this.dashDuration; // 0.22s dodge-roll i-frames (bypassed by Heavy attacks!)
+        this.estusDrinkTimer = 0;
+        this.estusHealPending = false;
         this.isCrouching = false;
         this.onDashStart?.(this.position.clone(), this.dashDir.clone());
       }
@@ -711,7 +838,9 @@ export class PlayerController {
     this.isSprinting = false;
 
     let maxSpeed = this.weaponMode === 2 ? this.rifleSpeed : this.walkSpeed;
-    if (isShieldActive) {
+    if (this.estusDrinkTimer > 0) {
+      maxSpeed = this.isCrouching ? this.crouchSpeed * 0.8 : this.estusWalkSpeed;
+    } else if (isShieldActive) {
       maxSpeed = this.isCrouching ? this.crouchSpeed * 0.8 : this.staffShieldSpeed;
     } else if (isStaffChanneling) {
       maxSpeed = this.isCrouching ? this.crouchSpeed * 0.8 : this.staffChannelSpeed;
@@ -1158,7 +1287,21 @@ export class PlayerController {
       maxHp: this.maxHp,
       isDead: this.isDead,
       godMode: this.godMode,
+      characterId: this.characterId,
+      swordOnly: this.swordOnly,
       weaponMode: this.weaponMode,
+      estusCharges: this.estusCharges,
+      estusMax: this.estusMax,
+      isDrinkingEstus: this.estusDrinkTimer > 0,
+      estusDrinkProgress:
+        this.estusDrinkTimer > 0
+          ? THREE.MathUtils.clamp(1.0 - this.estusDrinkTimer / this.estusDrinkDuration, 0, 1)
+          : 0,
+      estusCooldownRemaining: this.estusCooldown,
+      estusCooldownRatio:
+        this.estusCooldownDuration > 0
+          ? THREE.MathUtils.clamp(1.0 - this.estusCooldown / this.estusCooldownDuration, 0, 1)
+          : 1,
       rifleRecoil: this.rifleRecoil,
       isGrounded: this.isGrounded,
       isRocketJumping: this.isRocketJumping,
@@ -1197,6 +1340,9 @@ export class PlayerController {
       attackId: this.attackId,
       attackComboStep: this.attackComboStep,
       attackDamage: this.attackDamage,
+      attackReach: isFinisher
+        ? this.characterProfile?.reachFinisher ?? 3.5
+        : this.characterProfile?.reachLight ?? 3.05,
       attackIsFinisher: isFinisher,
       attackIsHitWindow: this.isAttacking && attackProgress >= hitStart && attackProgress <= hitEnd,
       attackProgress,

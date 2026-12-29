@@ -309,6 +309,13 @@ export class CandyCaneSword {
     this.trailMesh.visible = false;
   }
 
+  setVisible(visible) {
+    this.group.visible = Boolean(visible);
+    if (!visible) {
+      this.resetTrail();
+    }
+  }
+
   updateEffects(isEmitting, isFinisher, dt, camera, rawDt = dt) {
     // Update parry readiness flash glint on rawDt so instant clicks flash crisply even during hit-stop
     if (this.parryFlash > 0.01) {

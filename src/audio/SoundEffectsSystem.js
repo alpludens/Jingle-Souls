@@ -800,20 +800,20 @@ export class SoundEffectsSystem {
   // ==========================================================================
   // SEKIRO SWORD COMBAT: SLASH, PARRY GUARD, ICONIC STEEL DEFLECT, HITS, KILLS
   // ==========================================================================
-  playSlash(comboStep = 1) {
+  playSlash(comboStep = 1, { heavy = false } = {}) {
     const isFinisher = comboStep === 3;
     const key = isFinisher
       ? 'slash_finisher'
       : comboStep === 2
         ? 'slash_2'
         : 'slash_1';
-    const baseRate = isFinisher ? 0.96 : comboStep === 2 ? 1.03 : 0.98;
+    const baseRate = (isFinisher ? 0.96 : comboStep === 2 ? 1.03 : 0.98) * (heavy ? 0.86 : 1.0);
 
     this._playSample(key, {
-      gain: isFinisher ? 0.72 : 0.52,
+      gain: (isFinisher ? 0.72 : 0.52) * (heavy ? 1.12 : 1.0),
       rate: baseRate,
       pitchJitter: 0.05,
-      room: isFinisher ? 0.28 : 0.16,
+      room: (isFinisher ? 0.28 : 0.16) + (heavy ? 0.10 : 0),
       panSpread: 0.14,
       gateId: 'slash',
       minGapMs: 45
@@ -1421,6 +1421,65 @@ export class SoundEffectsSystem {
       gateId: 'milk_grace',
       minGapMs: 220
     });
+  }
+
+  playEstusDrink() {
+    if (!this.enabled) return;
+    if (!this.initialized) this.unlock();
+    if (!this.ctx || !this.masterGain) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    const now = this.ctx.currentTime;
+
+    // 1. Dark Souls Estus warm amber glass chime & crystalline ember swell
+    const freqs = [330, 495, 660, 990];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(f * 0.96, now + idx * 0.045);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.03, now + 0.42 + idx * 0.06);
+
+      const peak = 0.085 / (1 + idx * 0.35);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.045);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.12 + idx * 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.82 + idx * 0.05);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + idx * 0.045);
+      osc.stop(now + 0.92 + idx * 0.06);
+    });
+
+    // 2. Soft warm hearth ember whoosh beneath the chime
+    const dur = 0.65;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(1450, now + 0.55);
+    filter.Q.value = 1.6;
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.0001, now);
+    nGain.gain.linearRampToValueAtTime(0.14, now + 0.18);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.masterGain);
+    noise.start(now);
+    noise.stop(now + dur + 0.02);
   }
 
   stopSantaHoHoHo() {

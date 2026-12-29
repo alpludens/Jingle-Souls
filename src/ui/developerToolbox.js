@@ -454,11 +454,30 @@ export function initDeveloperToolbox(app) {
       keys: ['wave_firstBossDelay', 'wave_bossInterval', 'wave_godMode'],
       init(container, api) {
         const isSandbox = app.gameMode === 'sandbox';
+        const isKnight = app.characterId === 'ashen_knight';
         const fmtSec = (v) =>
           `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} (${Math.round(v)}sn)`;
 
         container.innerHTML = `
           <div class="dev-toolbox-body">
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader(
+                'Karakter',
+                ICONS.shield,
+                `<span class="dev-toolbox-status-pill" id="dtb-wd-char-pill">${isKnight ? 'KÜLLÜ ŞÖVALYE' : 'SANTA CLAUS'}</span>`
+              )}
+              <div class="dev-toolbox-action-row">
+                <button type="button" class="dev-toolbox-btn ${isKnight ? 'btn-secondary' : 'btn-accent'}" id="dtb-wd-char-santa">
+                  ${ICONS.sparkles}
+                  <span>Santa Claus</span>
+                </button>
+                <button type="button" class="dev-toolbox-btn ${isKnight ? 'btn-accent' : 'btn-secondary'}" id="dtb-wd-char-knight">
+                  ${ICONS.swords}
+                  <span>Küllü Şövalye</span>
+                </button>
+              </div>
+            </div>
+
             <div class="dev-toolbox-section">
               ${buildSectionHeader(
                 'Arena Modu',
@@ -545,6 +564,30 @@ export function initDeveloperToolbox(app) {
           onDirtyChange: api.refreshDirtyIndicators
         });
 
+        const charPill = container.querySelector('#dtb-wd-char-pill');
+        const charSantaBtn = container.querySelector('#dtb-wd-char-santa');
+        const charKnightBtn = container.querySelector('#dtb-wd-char-knight');
+
+        const refreshCharUi = () => {
+          const knight = app.characterId === 'ashen_knight';
+          if (charPill) charPill.textContent = knight ? 'KÜLLÜ ŞÖVALYE' : 'SANTA CLAUS';
+          charSantaBtn?.classList.toggle('btn-accent', !knight);
+          charSantaBtn?.classList.toggle('btn-secondary', knight);
+          charKnightBtn?.classList.toggle('btn-accent', knight);
+          charKnightBtn?.classList.toggle('btn-secondary', !knight);
+        };
+
+        charSantaBtn?.addEventListener('click', () => {
+          app.setCharacter?.('santa', { silent: true });
+          refreshCharUi();
+          api.showToast('Karakter: Santa Claus');
+        });
+        charKnightBtn?.addEventListener('click', () => {
+          app.setCharacter?.('ashen_knight', { silent: true });
+          refreshCharUi();
+          api.showToast('Karakter: Küllü Şövalye (Saf Kılıç)');
+        });
+
         const modePill = container.querySelector('#dtb-wd-mode-pill');
         const modeEndlessBtn = container.querySelector('#dtb-wd-mode-endless');
         const modeSandboxBtn = container.querySelector('#dtb-wd-mode-sandbox');
@@ -604,6 +647,7 @@ export function initDeveloperToolbox(app) {
           syncInt?.(liveMath.wave_bossInterval);
           if (godBox) godBox.checked = Boolean(liveMath.wave_godMode);
           refreshModeUi();
+          refreshCharUi();
         };
       }
     },
@@ -2936,6 +2980,11 @@ export function initDeveloperToolbox(app) {
     openModule,
     isOpen: () => isOpen,
     syncMode: () => {
+      if (isOpen && activeModuleId === 'arena') {
+        activeDetailRefresh?.();
+      }
+    },
+    syncCharacter: () => {
       if (isOpen && activeModuleId === 'arena') {
         activeDetailRefresh?.();
       }

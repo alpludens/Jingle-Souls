@@ -1692,9 +1692,9 @@ export class ReindeerEnemySystem {
   checkSwordHits(playerState) {
     if (!playerState.attackIsHitWindow) return;
 
-    const { position, yaw, attackId, attackComboStep = 1, attackDamage, attackIsFinisher } = playerState;
+    const { position, yaw, attackId, attackComboStep = 1, attackDamage, attackIsFinisher, attackReach } = playerState;
     this._tmpForward.set(Math.sin(yaw), 0, Math.cos(yaw));
-    const reach = attackIsFinisher ? 3.5 : 3.05;
+    const reach = Number.isFinite(attackReach) ? attackReach : attackIsFinisher ? 3.5 : 3.05;
 
     for (const deer of this.reindeer) {
       if (deer.state === 'consumed' || deer.state === 'dead' || deer.state === 'levitated' || deer.isRemoved) {

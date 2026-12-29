@@ -6,7 +6,8 @@ import { ReindeerEnemySystem } from './world/ReindeerEnemySystem.js';
 import { GrinchBossSystem } from './world/GrinchBossSystem.js';
 import { WaveDirector } from './world/WaveDirector.js';
 import { SantaCharacterModel } from './player/SantaCharacterModel.js';
-import { PlayerController } from './player/PlayerController.js';
+import { AshenKnightCharacterModel } from './player/AshenKnightCharacterModel.js';
+import { PlayerController, CHARACTER_PROFILES } from './player/PlayerController.js';
 import { CandyCaneHookSystem } from './player/CandyCaneHookSystem.js';
 import { CandyRifleSystem } from './combat/CandyRifleSystem.js';
 import { SantaStaffSystem } from './combat/SantaStaffSystem.js';
@@ -51,6 +52,7 @@ class JingleSoulsApp {
   constructor() {
     this.settings = { ...DEFAULT_SETTINGS };
     this.gameMode = 'endless'; // 'endless' (5-wave campaign) | 'sandbox'
+    this.characterId = 'santa'; // 'santa' | 'ashen_knight'
     this._sandboxBossSpawning = false;
     this.isVictoryPending = false;
     this.victoryDelayTimer = 0;
@@ -192,7 +194,21 @@ class JingleSoulsApp {
 
     this.player = new PlayerController(this.arena, {
       onSlashStart: (comboStep) => {
-        this.audio.playSlash(comboStep);
+        this.audio.playSlash(comboStep, { heavy: this.characterId === 'ashen_knight' });
+      },
+      onEstusStart: ({ chargesRemaining, maxCharges }) => {
+        this.audio.playEstusDrink();
+        const origin = this.player.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+        this.particles.spawnBurst(origin, {
+          count: 26,
+          palette: ['amber', 'gold', 'white'],
+          speed: 3.6,
+          upward: 4.8,
+          life: 0.85,
+          scale: 1.05
+        });
+        this.particles.spawnBlastWave(this.player.position.clone().add(new THREE.Vector3(0, 0.35, 0)), 2.2, 0xffa62b);
+        this.hud.showToast(`ESTUS İKSİRİ (${chargesRemaining}/${maxCharges})`, 1.35);
       },
       onParryStart: () => {
         this.audio.playParry();
@@ -272,11 +288,17 @@ class JingleSoulsApp {
       }
     });
 
-    this.character = new SantaCharacterModel(this.scene, {
+    const charCallbacks = {
       onFootstep: (intensity, isCrouched, isLanding) => {
         this.audio.playFootstep(intensity, isCrouched, isLanding);
       }
-    });
+    };
+    this.characters = {
+      santa: new SantaCharacterModel(this.scene, charCallbacks),
+      ashen_knight: new AshenKnightCharacterModel(this.scene, charCallbacks)
+    };
+    this.characters.ashen_knight.setVisible(false);
+    this.character = this.characters[this.characterId];
 
     this.reindeer = new ReindeerEnemySystem(this.scene, this.arena, this.particles, {
       onDamageEvent: ({ worldPos, amount, isFinisher }) => {
@@ -473,7 +495,12 @@ class JingleSoulsApp {
         } else if (kind === 'grab_dodged') {
           this.hud.spawnFloatingText(worldPos, 'SIYRILDI!', 'parry');
         } else if (kind === 'heal_start') {
-          this.hud.showToast('GRINCH GEYİK YİYOR! · F KANCA İLE KES!', 2.3);
+          this.hud.showToast(
+            this.player.swordOnly
+              ? 'GRINCH GEYİK YİYOR! · AĞIR KOMBO (3. VURUŞ) İLE KES!'
+              : 'GRINCH GEYİK YİYOR! · F KANCA İLE KES!',
+            2.3
+          );
         } else if (kind === 'heal_interrupted') {
           this.hud.spawnFloatingText(worldPos, 'İYİLEŞME KESİLDİ!', 'parry');
           this.hud.showToast('GRINCH İYİLEŞMESİ ENGELLENDİ!', 1.9);
@@ -707,7 +734,9 @@ class JingleSoulsApp {
       },
       onWaveCleared: ({ wave, maxWaves, healBonus }) => {
         this.player.heal(healBonus);
-        this.hud.showToast(`DALGA ${wave}/${maxWaves ?? 5} TEMİZLENDİ · +${healBonus} HP`, 2.2);
+        const estusGained = this.player.swordOnly ? this.player.refillEstus(1) : 0;
+        const estusNote = estusGained > 0 ? ` · +${estusGained} ESTUS` : '';
+        this.hud.showToast(`DALGA ${wave}/${maxWaves ?? 5} TEMİZLENDİ · +${healBonus} HP${estusNote}`, 2.2);
       },
       onBossArrived: ({ label, gateName, maxHp }) => {
         this.audio.playWaveHorn(true);
@@ -766,6 +795,9 @@ class JingleSoulsApp {
       },
       onReturnToTitle: () => {
         this.returnToTitleScreen();
+      },
+      onSelectCharacter: (characterId) => {
+        this.setCharacter(characterId);
       },
       onMenuHover: () => {
         this.audio.playMenuHover();
@@ -962,6 +994,10 @@ class JingleSoulsApp {
       },
       onTriggerHook: () => {
         if (this.player.isDead || this.isVictory || this.player.isGrabbedByBoss || this.player.isBossThrown) return;
+        if (this.player.swordOnly) {
+          this._triggerEstusFlask();
+          return;
+        }
         if (this.hook.isHolding) {
           this.hook.releaseGently(true);
           return;
@@ -977,9 +1013,11 @@ class JingleSoulsApp {
         }
       },
       onSelectMode: (modeNum) => {
+        if (this.player.swordOnly) return;
         this._switchWeaponMode(modeNum);
       },
       onScrollMode: (delta) => {
+        if (this.player.swordOnly) return;
         const order = [1, 2, 3];
         const idx = order.indexOf(this.player.weaponMode);
         const next = order[(idx + (delta > 0 ? 1 : -1) + order.length) % order.length];
@@ -1005,7 +1043,53 @@ class JingleSoulsApp {
 
     this.toolbox = initDeveloperToolbox(this);
     this.hud.setGameMode(this.gameMode);
+    this.hud.setCharacter(this.characterId, this.player.characterProfile);
     this.toolbox?.syncMode?.(this.gameMode);
+    this.toolbox?.syncCharacter?.(this.characterId);
+  }
+
+  setCharacter(characterId, { silent = false } = {}) {
+    const targetId = CHARACTER_PROFILES[characterId] ? characterId : 'santa';
+    const changed = targetId !== this.characterId;
+    this.characterId = targetId;
+
+    // Cleanly cancel non-sword abilities when swapping to sword-only Ashen Knight
+    if (CHARACTER_PROFILES[targetId].swordOnly) {
+      this.hook.releaseGently(false);
+      this.hook.reset();
+      this.candyWeapon.clearAll();
+      this.staffWeapon.forceStopActive(false);
+      this.staffWeapon.clearAll();
+    }
+
+    const profile = this.player.setCharacterProfile(targetId);
+
+    for (const [id, model] of Object.entries(this.characters)) {
+      const isTarget = id === targetId;
+      model.setVisible(isTarget);
+      if (isTarget) {
+        model.syncRootTransform(this.player.position, this.player.lowerYaw);
+        model.sword.resetTrail();
+      }
+    }
+    this.character = this.characters[targetId];
+    this.hud.setCharacter(targetId, profile);
+    this.toolbox?.syncCharacter?.(targetId);
+
+    if (changed && !silent && this.input.isActive) {
+      this.hud.showToast(`KARAKTER: ${profile.name} (${profile.weaponName})`, 1.7);
+    }
+  }
+
+  _triggerEstusFlask() {
+    const res = this.player.triggerEstus();
+    if (!res.ok) {
+      if (res.reason === 'empty') {
+        this.hud.showToast('ESTUS İKSİRİ TÜKENDİ · BONFIRE (E) İLE DOLDUR', 1.5);
+      } else if (res.reason === 'full') {
+        this.hud.showToast('CANIN ZATEN TAMAMEN DOLU', 1.1);
+      }
+    }
   }
 
   _getCaneTipPos() {
@@ -1017,6 +1101,7 @@ class JingleSoulsApp {
   }
 
   _launchCaneHook() {
+    if (this.player.swordOnly) return;
     if (this.hook.isActive) return;
     if (this.hook.hookCooldown > 0.05) {
       this.hud.showToast(`KANCA BEKLEMEDE (${this.hook.hookCooldown.toFixed(1)}s)`, 0.85);
@@ -1030,6 +1115,7 @@ class JingleSoulsApp {
   }
 
   _switchWeaponMode(modeNum) {
+    if (this.player.swordOnly) return;
     if (modeNum !== 1 && modeNum !== 2 && modeNum !== 3) {
       return;
     }
@@ -1215,11 +1301,13 @@ class JingleSoulsApp {
   sandboxFullHeal() {
     if (this.gameMode !== 'sandbox' || this.player.isDead) return;
     this.player.frostSlowTimer = 0;
+    this.player.refillEstus();
     const gained = this.player.heal(this.player.maxHp);
+    const charName = this.player.characterProfile?.name ?? 'SANTA';
     if (gained > 0) {
-      this.hud.showToast(`SANTA CANI FULLENDİ (+${Math.round(gained)} HP)`, 1.3);
+      this.hud.showToast(`${charName} CANI FULLENDİ (+${Math.round(gained)} HP)`, 1.3);
     } else {
-      this.hud.showToast(`SANTA CANI ZATEN FULL (${this.player.maxHp} HP)`, 1.1);
+      this.hud.showToast(`${charName} CANI ZATEN FULL (${this.player.maxHp} HP)`, 1.1);
     }
   }
 
@@ -1240,9 +1328,16 @@ class JingleSoulsApp {
     this.audio.playMilkGrace(false);
     this.hud.triggerMilkVeil(false);
     this.shoulderCamera.addShake(0.08);
+    const bonfireNote = this.player.swordOnly
+      ? gained > 0
+        ? `BONFIRE · +${Math.round(gained)} HP & ESTUS (${this.player.estusCharges}/${this.player.estusMax})`
+        : `BONFIRE · CAN DOLU & ESTUS (${this.player.estusCharges}/${this.player.estusMax})`
+      : gained > 0
+        ? `KURABİYE ADAM BONFIRE · +${Math.round(gained)} HP YENİLENDİ`
+        : 'KURABİYE ADAM BONFIRE · CAN TAMAMEN DOLU';
     this.hud.showWaveBanner(
-      'SÜT LÜTFU',
-      gained > 0 ? `KURABİYE ADAM BONFIRE · +${Math.round(gained)} HP YENİLENDİ` : 'KURABİYE ADAM BONFIRE · CAN TAMAMEN DOLU',
+      this.player.swordOnly ? 'ATEŞTE DİNLENİLDİ' : 'SÜT LÜTFU',
+      bonfireNote,
       {
         kicker: 'SITE OF GRACE',
         isBoss: false,
@@ -1523,15 +1618,50 @@ class JingleSoulsApp {
     playerState.isShieldActive = staffState.isShieldActive;
     playerState.isStaffChanneling = staffState.isChanneling;
 
-    const hookState = this.hook.update(
-      playerState,
-      this.player,
-      uCrookPos,
-      this.camera,
-      dt,
-      this.elapsedTime
-    );
+    const hookState = playerState.swordOnly
+      ? {
+          state: 'idle',
+          isActive: false,
+          isHolding: false,
+          isHoldingParts: false,
+          isGrappling: false,
+          hasTarget: false,
+          targetKind: null,
+          targetHp: 0,
+          isCharging: false,
+          chargeRatio: 0,
+          bitesRemaining: 0,
+          heldVariant: null,
+          throwAnimTimer: 0,
+          biteAnimTimer: 0,
+          hookReady: false,
+          hookCooldownRemaining: 0,
+          hookCooldownRatio: 1
+        }
+      : this.hook.update(
+          playerState,
+          this.player,
+          uCrookPos,
+          this.camera,
+          dt,
+          this.elapsedTime
+        );
     this.lastHookState = hookState;
+
+    // Emit rising golden-amber Estus ember motes while drinking Estus Flask
+    if (playerState.isDrinkingEstus && Math.random() < dt * 26) {
+      const ePos = this.player.position.clone().add(
+        new THREE.Vector3((Math.random() - 0.5) * 0.75, 0.45 + Math.random() * 1.15, (Math.random() - 0.5) * 0.75)
+      );
+      this.particles.spawnBurst(ePos, {
+        count: 1,
+        palette: ['amber', 'gold', 'white'],
+        speed: 1.4,
+        upward: 2.9,
+        life: 0.52,
+        scale: 0.85
+      });
+    }
 
     const weaponState = this.candyWeapon.update(this.player, dt);
     const waveState = this.waveDirector.update(

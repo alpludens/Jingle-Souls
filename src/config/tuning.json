@@ -23,7 +23,7 @@
   "cam_lockOnCloseDamp": 0.6,
   "cam_lockOnCloseRadius": 4.5,
   "music_volume": 0.75,
-  "music_enabled": true,
+  "music_enabled": false,
   "sfx_volume": 0.85,
   "sfx_roomReverb": 0.32,
   "sfx_enabled": true,

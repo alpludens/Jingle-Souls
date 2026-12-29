@@ -1436,6 +1436,73 @@ body.is-gameplay-active #game-canvas {
   color: var(--gold-bright);
 }
 
+.weapon-slot.is-ember {
+  background: radial-gradient(circle at 50% 35%, rgba(162, 66, 18, 0.92), rgba(44, 18, 10, 0.96));
+  border-color: #f0ad52;
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.68),
+    0 0 18px rgba(235, 118, 34, 0.45),
+    inset 0 0 0 2px rgba(24, 12, 8, 0.72),
+    inset 0 0 0 3px rgba(255, 196, 112, 0.34);
+}
+
+.knight-weapon-card {
+  display: none;
+  align-items: center;
+  gap: 11px;
+}
+
+.knight-weapon-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(20, 17, 16, 0.92), rgba(11, 10, 11, 0.84));
+  border: 1px solid rgba(207, 162, 78, 0.36);
+  border-left: 2px solid #e88a34;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.56);
+}
+
+.knight-weapon-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #f6c97a;
+}
+
+.knight-weapon-sub {
+  font-family: var(--serif-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-mid);
+}
+
+/* Sword-Only Dark Souls Knight HUD overrides */
+.vitality-crest-svg.crest-knight {
+  display: none;
+}
+
+.hud.is-sword-only .vitality-crest-svg.crest-santa {
+  display: none;
+}
+
+.hud.is-sword-only .vitality-crest-svg.crest-knight {
+  display: block;
+}
+
+.hud.is-sword-only .weapon-slots {
+  display: none;
+}
+
+.hud.is-sword-only .knight-weapon-card {
+  display: flex;
+}
+
+.hud.is-sword-only .weapon-active-label {
+  border-left-color: #e88a34;
+}
+
 /* ========================
    BOTTOM-CENTER: GOTHIC CHRISTMAS ABILITY MEDALLIONS
    ======================== */
@@ -1674,6 +1741,24 @@ body.is-gameplay-active #game-canvas {
 .ability-orb.is-active.is-crimson .ability-ring-fill {
   stroke: #eb3648;
   filter: drop-shadow(0 0 7px rgba(235, 54, 72, 0.95));
+}
+
+.ability-orb.is-ember .ability-ring-fill {
+  stroke: #f5a638;
+  filter: drop-shadow(0 0 5px rgba(245, 166, 56, 0.72));
+}
+
+.ability-orb.is-active.is-ember .ability-circle {
+  border-color: #ffbd4a;
+  background: radial-gradient(circle at 36% 28%, rgba(128, 62, 14, 0.95), rgba(32, 15, 6, 0.97));
+  box-shadow:
+    0 0 22px rgba(255, 158, 42, 0.74),
+    inset 0 0 15px rgba(255, 198, 92, 0.34);
+}
+
+.ability-orb.is-active.is-ember .ability-ring-fill {
+  stroke: #ffcf66;
+  filter: drop-shadow(0 0 8px rgba(255, 178, 56, 0.95));
 }
 
 .ability-orb.is-disabled {
@@ -2992,6 +3077,140 @@ input[type='range']::-webkit-slider-thumb {
 .menu-overlay.is-visible .menu-lower {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Gothic Live 3D Character Selector (Title & Pause Menu) */
+.character-selector {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  width: min(500px, 90vw);
+  pointer-events: none;
+}
+
+.menu-overlay.is-visible[data-view='main'] .character-selector {
+  pointer-events: auto;
+}
+
+.char-card {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 14px;
+  border: 1px solid rgba(207, 162, 78, 0.32);
+  background: linear-gradient(180deg, rgba(13, 19, 16, 0.80) 0%, rgba(8, 12, 10, 0.90) 100%);
+  color: rgba(232, 224, 206, 0.72);
+  font-family: var(--serif-display);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(235, 208, 140, 0.12);
+  transition:
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
+}
+
+.char-card::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--gold-deep);
+  border: 1px solid rgba(235, 208, 140, 0.45);
+  transform: translateX(-50%) rotate(45deg);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.char-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(235, 208, 140, 0.62);
+  color: var(--ink-strong);
+}
+
+.char-card.is-selected {
+  transform: translateY(-2px);
+  border-color: var(--gold-bright);
+  background: linear-gradient(165deg, rgba(96, 18, 28, 0.82) 0%, rgba(22, 11, 13, 0.92) 100%);
+  color: #fff8e6;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.68),
+    0 0 20px rgba(181, 28, 45, 0.38),
+    inset 0 0 0 1px rgba(235, 208, 140, 0.34);
+}
+
+.char-card.char-card-knight.is-selected {
+  border-color: #f3b861;
+  background: linear-gradient(165deg, rgba(64, 34, 18, 0.86) 0%, rgba(16, 14, 15, 0.94) 100%);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(235, 118, 34, 0.38),
+    inset 0 0 0 1px rgba(246, 186, 98, 0.36);
+}
+
+.char-card.is-selected::before {
+  opacity: 1;
+  background: var(--gold-bright);
+  box-shadow: 0 0 8px rgba(235, 208, 140, 0.85);
+}
+
+.char-card-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(207, 162, 78, 0.34);
+  background: rgba(8, 12, 10, 0.76);
+}
+
+.char-card.is-selected .char-card-icon {
+  border-color: rgba(235, 208, 140, 0.72);
+}
+
+.char-card-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.char-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.char-card-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+
+.char-card-meta {
+  font-family: var(--serif-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(235, 208, 140, 0.78);
+  white-space: nowrap;
+}
+
+.menu-overlay.is-pause .char-card {
+  padding: 7px 12px;
 }
 
 .menu-nav {
