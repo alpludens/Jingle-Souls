@@ -847,8 +847,8 @@ export class HudController {
     }
     if (this.bonfirePromptTextEl) {
       this.bonfirePromptTextEl.textContent = isSwordOnly
-        ? 'BONFIRE · ATEŞTE DİNLEN (CAN & ESTUS YENİLE)'
-        : 'KURABİYE ADAM BONFIRE · SÜT LÜTFU (CAN YENİLE)';
+        ? 'MILKFIRE · ATEŞTE DİNLEN (CAN & ESTUS YENİLE)'
+        : 'KURABİYE ADAM MILKFIRE · CAN YENİLE';
     }
 
     for (const card of this.charCardBtns) {
@@ -921,16 +921,16 @@ export class HudController {
     }
     if (this.gameoverSubtitleEl) {
       this.gameoverSubtitleEl.textContent = isCliff
-        ? "Karlı zirvenin uçurumundan düştün · Kurabiye Adam Bonfire'ında yeniden doğ:"
+        ? "Karlı zirvenin uçurumundan düştün · Kurabiye Adam Milkfire'ında yeniden doğ:"
         : isSandbox
-          ? "Kurabiye Adam Bonfire'ında yeniden canlanıp devam edebilirsin:"
-          : "Kurabiye Adam Bonfire'ında yeniden doğ — hayatta kalma özetin:";
+          ? "Kurabiye Adam Milkfire'ında yeniden canlanıp devam edebilirsin:"
+          : "Kurabiye Adam Milkfire'ında yeniden doğ — hayatta kalma özetin:";
     }
     if (this.goWaveLabelEl) {
       this.goWaveLabelEl.textContent = isSandbox ? 'ARENA MODU' : 'ULAŞILAN DALGA';
     }
     if (this.goRetryLabelEl) {
-      this.goRetryLabelEl.textContent = "KURABİYE BONFIRE'DA CANLAN";
+      this.goRetryLabelEl.textContent = "MILKFIRE'DA CANLAN";
     }
     if (this.goSwitchModeBtn) {
       this.goSwitchModeBtn.textContent = isSandbox

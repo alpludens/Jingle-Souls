@@ -76,16 +76,16 @@ def create_material(name, base_color, roughness=0.75, metallic=0.0,
 def build_materials():
     return {
         'fur_main': create_material(
-            'Mat_FurGreen', (0.24, 0.042, 0.52), roughness=0.86, metallic=0.02
+            'Mat_FurGreen', (0.19, 0.31, 0.065), roughness=0.86, metallic=0.02
         ),
         'fur_light': create_material(
-            'Mat_FurLime', (0.42, 0.11, 0.76), roughness=0.82, metallic=0.02
+            'Mat_FurLime', (0.33, 0.48, 0.095), roughness=0.82, metallic=0.02
         ),
         'fur_dark': create_material(
-            'Mat_FurMossDark', (0.095, 0.018, 0.21), roughness=0.92, metallic=0.02
+            'Mat_FurMossDark', (0.065, 0.12, 0.028), roughness=0.92, metallic=0.02
         ),
         'socket_dark': create_material(
-            'Mat_EyeSocketDark', (0.042, 0.008, 0.09), roughness=0.95, metallic=0.0,
+            'Mat_EyeSocketDark', (0.032, 0.055, 0.018), roughness=0.95, metallic=0.0,
             use_vertex_color=False
         ),
         'cloak_red': create_material(

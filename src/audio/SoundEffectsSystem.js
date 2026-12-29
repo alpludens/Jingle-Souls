@@ -8,26 +8,44 @@ import TUNING_DEFAULTS from '../config/tuning.json';
 const SANTA_HO_HO_HO_URL = '/audio/santa_ho_ho_ho.webm';
 const SFX_BASE_URL = '/audio/sfx/';
 
+// Newly approved Santa SFX overrides (all other unmatched slots keep Main's existing .webm audio)
+const CUSTOM_SFX_URLS = {
+  santa_land: '/audio/sfx/santa/santa_land.ogg',
+  santa_dash: '/audio/sfx/santa/santa_dash.ogg',
+  santa_damage_1: '/audio/sfx/santa/santa_damage_1.ogg',
+  santa_damage_2: '/audio/sfx/santa/santa_damage_2.ogg',
+  santa_damage_3: '/audio/sfx/santa/santa_damage_3.ogg',
+  santa_damage_4: '/audio/sfx/santa/santa_damage_4.ogg',
+  santa_sword_slash_1: '/audio/sfx/santa/santa_sword_slash_1.ogg',
+  santa_sword_slash_2: '/audio/sfx/santa/santa_sword_slash_2.ogg',
+  santa_sword_heavy: '/audio/sfx/santa/santa_sword_heavy.ogg',
+  santa_parry_guard: '/audio/sfx/santa/santa_parry_guard.ogg',
+  santa_parry_deflect_1: '/audio/sfx/santa/santa_parry_deflect_1.ogg',
+  santa_parry_deflect_2: '/audio/sfx/santa/santa_parry_deflect_2.ogg',
+  santa_parry_deflect_3: '/audio/sfx/santa/santa_parry_deflect_3.ogg'
+};
+
+function getSfxUrl(key) {
+  return CUSTOM_SFX_URLS[key] || `${SFX_BASE_URL}${key}.webm`;
+}
+
 const SFX_KEYS = [
-  // Snow & frozen gravel footsteps + landings
+  // Snow footsteps + new approved Santa winter landing
   'step_snow_1',
   'step_snow_2',
   'step_snow_3',
   'step_snow_4',
   'step_snow_5',
   'step_snow_6',
-  'step_land_1',
-  'step_land_2',
-  // Sword slashes & steel parry / Sekiro deflect
-  'slash_1',
-  'slash_2',
-  'slash_3',
-  'slash_finisher',
-  'parry_guard_1',
-  'parry_guard_2',
-  'sekiro_parry_1',
-  'sekiro_parry_2',
-  'sekiro_parry_3',
+  'santa_land',
+  // New approved 3-hit candy-cane swings & stylized parry / deflect
+  'santa_sword_slash_1',
+  'santa_sword_slash_2',
+  'santa_sword_heavy',
+  'santa_parry_guard',
+  'santa_parry_deflect_1',
+  'santa_parry_deflect_2',
+  'santa_parry_deflect_3',
   // Visceral melee, finisher, slam, sniper, ice & candy impacts
   'hit_sword_1',
   'hit_sword_2',
@@ -39,19 +57,17 @@ const SFX_KEYS = [
   'hit_sniper',
   'hit_ice',
   'hit_candy',
-  // Deathblow / kill confirmations
-  'kill_confirm',
-  'kill_boss',
-  // Player movement, hurt, bite, blood split
-  'dash_1',
-  'dash_2',
-  'player_damage_1',
-  'player_damage_2',
+  // New approved Santa dash & pain grunts + deer bite/split
+  'santa_dash',
+  'santa_damage_1',
+  'santa_damage_2',
+  'santa_damage_3',
+  'santa_damage_4',
   'bite_1',
   'bite_2',
   'bite_3',
   'blood_split',
-  // Grinch boss roars, death, steps, swings, weathered bronze bell, slams, grab, perils
+  // Grinch boss roars, death, steps, swings, slams, grab, warnings (bell removed)
   'boss_roar_1',
   'boss_roar_2',
   'boss_death',
@@ -59,8 +75,6 @@ const SFX_KEYS = [
   'boss_step_2',
   'boss_attack_1',
   'boss_attack_2',
-  'boss_bell_1',
-  'boss_bell_2',
   'boss_slam',
   'wall_slam',
   'grab_catch',
@@ -94,14 +108,12 @@ const SFX_KEYS = [
   'shield_up',
   'shield_deflect',
   'shield_break',
-  // World ambience, war horns, milk Site of Grace
+  // World ambience, war horns, milkfire
   'wave_horn',
   'boss_horn',
   'milk_grace',
   'wind_loop',
-  // Dry Sekiro / Souls UI & Lock-on
-  'lock_on',
-  'lock_off',
+  // Dry Sekiro / Souls UI (lock-on sound removed)
   'ui_hover',
   'ui_confirm',
   'ui_back'
@@ -112,43 +124,39 @@ const PRIORITY_KEYS = [
   'ui_hover',
   'ui_confirm',
   'ui_back',
-  'lock_on',
-  'lock_off',
   'wind_loop',
   'wave_horn',
   'step_snow_1',
   'step_snow_2',
   'step_snow_3',
-  'step_land_1',
-  'slash_1',
-  'slash_2',
-  'slash_3',
-  'slash_finisher',
-  'parry_guard_1',
-  'sekiro_parry_1',
-  'sekiro_parry_2',
+  'santa_land',
+  'santa_sword_slash_1',
+  'santa_sword_slash_2',
+  'santa_sword_heavy',
+  'santa_parry_guard',
+  'santa_parry_deflect_1',
+  'santa_parry_deflect_2',
+  'santa_parry_deflect_3',
   'hit_sword_1',
   'hit_sword_2',
   'hit_finisher_1',
-  'kill_confirm',
-  'dash_1',
-  'player_damage_1'
+  'santa_dash',
+  'santa_damage_1',
+  'santa_damage_2',
+  'santa_damage_3',
+  'santa_damage_4'
 ];
 
 const POOLS = {
   stepSnow: ['step_snow_1', 'step_snow_2', 'step_snow_3', 'step_snow_4', 'step_snow_5', 'step_snow_6'],
-  stepLand: ['step_land_1', 'step_land_2'],
-  parryGuard: ['parry_guard_1', 'parry_guard_2'],
-  sekiroParry: ['sekiro_parry_1', 'sekiro_parry_2', 'sekiro_parry_3'],
+  sekiroParry: ['santa_parry_deflect_1', 'santa_parry_deflect_2', 'santa_parry_deflect_3'],
   hitSword: ['hit_sword_1', 'hit_sword_2', 'hit_sword_3', 'hit_sword_4'],
   hitFinisher: ['hit_finisher_1', 'hit_finisher_2'],
-  dash: ['dash_1', 'dash_2'],
-  playerDamage: ['player_damage_1', 'player_damage_2'],
+  playerDamage: ['santa_damage_1', 'santa_damage_2', 'santa_damage_3', 'santa_damage_4'],
   bite: ['bite_1', 'bite_2', 'bite_3'],
   bossRoar: ['boss_roar_1', 'boss_roar_2'],
   bossStep: ['boss_step_1', 'boss_step_2'],
   bossAttack: ['boss_attack_1', 'boss_attack_2'],
-  bossBell: ['boss_bell_1', 'boss_bell_2'],
   sniperShot: ['sniper_shot_1', 'sniper_shot_2'],
   candyFire: ['candy_fire_1', 'candy_fire_2'],
   explosion: ['explosion_1', 'explosion_2'],
@@ -292,7 +300,7 @@ export class SoundEffectsSystem {
       await Promise.all(
         slice.map(async (key) => {
           try {
-            const res = await fetch(`${SFX_BASE_URL}${key}.webm`);
+            const res = await fetch(getSfxUrl(key));
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const buf = await res.arrayBuffer();
             this._rawBytes.set(key, buf);
@@ -318,7 +326,7 @@ export class SoundEffectsSystem {
       try {
         let bytes = this._rawBytes.get(key);
         if (!bytes) {
-          const res = await fetch(`${SFX_BASE_URL}${key}.webm`);
+          const res = await fetch(getSfxUrl(key));
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           bytes = await res.arrayBuffer();
           this._rawBytes.set(key, bufCopy(bytes));
@@ -760,14 +768,14 @@ export class SoundEffectsSystem {
   // ==========================================================================
   playFootstep(intensity = 0.7, isCrouched = false, isLanding = false) {
     if (isLanding) {
-      this._playSample(this._pick('stepLand'), {
-        gain: 0.44 * Math.max(0.6, Math.min(1.4, intensity)),
-        rate: 0.96,
-        pitchJitter: 0.07,
-        room: 0.18,
-        panSpread: 0.08,
+      this._playSample('santa_land', {
+        gain: Math.min(0.92, 0.56 + intensity * 0.22),
+        rate: 1.0,
+        pitchJitter: 0.05,
+        room: 0.08,
+        panSpread: 0.06,
         gateId: 'land',
-        minGapMs: 70
+        minGapMs: 90
       });
       return;
     }
@@ -786,14 +794,14 @@ export class SoundEffectsSystem {
   }
 
   playDash() {
-    this._playSample(this._pick('dash'), {
-      gain: 0.56,
-      rate: 1.02,
-      pitchJitter: 0.06,
-      room: 0.18,
-      panSpread: 0.12,
+    this._playSample('santa_dash', {
+      gain: 0.86,
+      rate: 1.0,
+      pitchJitter: 0.04,
+      room: 0.04,
+      panSpread: 0.04,
       gateId: 'dash',
-      minGapMs: 90
+      minGapMs: 110
     });
   }
 
@@ -801,47 +809,47 @@ export class SoundEffectsSystem {
   // SEKIRO SWORD COMBAT: SLASH, PARRY GUARD, ICONIC STEEL DEFLECT, HITS, KILLS
   // ==========================================================================
   playSlash(comboStep = 1, { heavy = false } = {}) {
-    const isFinisher = comboStep === 3;
+    const isFinisher = comboStep >= 3;
     const key = isFinisher
-      ? 'slash_finisher'
+      ? 'santa_sword_heavy'
       : comboStep === 2
-        ? 'slash_2'
-        : 'slash_1';
-    const baseRate = (isFinisher ? 0.96 : comboStep === 2 ? 1.03 : 0.98) * (heavy ? 0.86 : 1.0);
+        ? 'santa_sword_slash_2'
+        : 'santa_sword_slash_1';
+    const baseRate = (isFinisher ? 0.94 : comboStep === 2 ? 1.06 : 1.0) * (heavy ? 0.86 : 1.0);
 
     this._playSample(key, {
-      gain: (isFinisher ? 0.72 : 0.52) * (heavy ? 1.12 : 1.0),
+      gain: (isFinisher ? 0.90 : 0.72) * (heavy ? 1.08 : 1.0),
       rate: baseRate,
-      pitchJitter: 0.05,
-      room: (isFinisher ? 0.28 : 0.16) + (heavy ? 0.10 : 0),
-      panSpread: 0.14,
+      pitchJitter: 0.04,
+      room: (isFinisher ? 0.16 : 0.10) + (heavy ? 0.08 : 0),
+      panSpread: 0.08,
       gateId: 'slash',
-      minGapMs: 45
+      minGapMs: 55
     });
   }
 
   playParry() {
-    this._playSample(this._pick('parryGuard'), {
-      gain: 0.44,
-      rate: 1.04,
-      pitchJitter: 0.05,
-      room: 0.2,
-      panSpread: 0.08,
+    this._playSample('santa_parry_guard', {
+      gain: 0.66,
+      rate: 1.12,
+      pitchJitter: 0.04,
+      room: 0.0,
+      panSpread: 0.04,
       gateId: 'parry_guard',
       minGapMs: 70
     });
   }
 
   playSekiroParry() {
-    // High-contrast, razor-sharp katana steel-on-steel deflection clang
+    // Stylized Sekiro-esque deflect (no bell ring)
     this._playSample(this._pick('sekiroParry'), {
-      gain: 0.96,
-      rate: 1.02,
-      pitchJitter: 0.045,
-      room: 0.4,
-      panSpread: 0.06,
+      gain: 0.90,
+      rate: 1.04,
+      pitchJitter: 0.035,
+      room: 0.14,
+      panSpread: 0.07,
       gateId: 'sekiro_parry',
-      minGapMs: 45
+      minGapMs: 40
     });
   }
 
@@ -957,43 +965,19 @@ export class SoundEffectsSystem {
     }
   }
 
-  playKillConfirm(isBoss = false, _kind = 'sword') {
-    if (isBoss) {
-      this._playSample('kill_boss', {
-        gain: 0.95,
-        rate: 1.0,
-        pitchJitter: 0.02,
-        delay: 0.015,
-        room: 0.52,
-        panSpread: 0.03,
-        gateId: 'kill_boss',
-        minGapMs: 200
-      });
-      return;
-    }
-
-    // Dry Sekiro deathblow resonance — zero arcade chords
-    this._playSample('kill_confirm', {
-      gain: 0.64,
-      rate: 1.0,
-      pitchJitter: 0.05,
-      delay: 0.014,
-      room: 0.34,
-      panSpread: 0.08,
-      gateId: 'kill_normal',
-      minGapMs: 70
-    });
+  playKillConfirm(_isBoss = false, _kind = 'sword') {
+    // Disabled per audio direction (kill confirm removed)
   }
 
   playPlayerDamage() {
     this._playSample(this._pick('playerDamage'), {
-      gain: 0.82,
-      rate: 0.98,
-      pitchJitter: 0.06,
-      room: 0.24,
-      panSpread: 0.06,
+      gain: 0.90,
+      rate: 0.90,
+      pitchJitter: 0.04,
+      room: 0.06,
+      panSpread: 0.04,
       gateId: 'player_dmg',
-      minGapMs: 90
+      minGapMs: 140
     });
   }
 
@@ -1026,16 +1010,8 @@ export class SoundEffectsSystem {
   // ==========================================================================
   // GRINCH BOSS & ENEMIES (Guttural Roars, Heavy Steps, Weathered Bell, Perils)
   // ==========================================================================
-  playMonsterBellJingle(intensity = 0.7) {
-    this._playSample(this._pick('bossBell'), {
-      gain: 0.48 * Math.max(0.25, Math.min(1.25, intensity)),
-      rate: 0.98,
-      pitchJitter: 0.06,
-      room: 0.38,
-      panSpread: 0.12,
-      gateId: 'boss_bell',
-      minGapMs: 75
-    });
+  playMonsterBellJingle(_intensity = 0.7) {
+    // Disabled per audio direction (Grinch bell removed)
   }
 
   playMonsterRoar() {
@@ -1321,15 +1297,8 @@ export class SoundEffectsSystem {
   }
 
   playFrostTick() {
-    this._playSample('frost_tick', {
-      gain: 0.4,
-      rate: 1.0,
-      pitchJitter: 0.09,
-      room: 0.16,
-      panSpread: 0.16,
-      gateId: 'frost_tick',
-      minGapMs: 110
-    });
+    // Unified Santa damage audio across all damage sources
+    this.playPlayerDamage();
   }
 
   // Elf Staff & Snow Orb Shield: organic wind/frost + real crystalline gem/bell texture
@@ -1531,16 +1500,8 @@ export class SoundEffectsSystem {
   // ==========================================================================
   // SEKIRO / SOULS UI & TARGET LOCK-ON (Dry Parchment, Iron Click, Dark Gong)
   // ==========================================================================
-  playLockOn(locked = true) {
-    this._playSample(locked ? 'lock_on' : 'lock_off', {
-      gain: locked ? 0.48 : 0.36,
-      rate: 1.0,
-      pitchJitter: 0.04,
-      room: 0.14,
-      panSpread: 0.04,
-      gateId: 'lock_on',
-      minGapMs: 50
-    });
+  playLockOn(_locked = true) {
+    // Disabled per audio direction (lock-on sound removed)
   }
 
   playMenuHover() {

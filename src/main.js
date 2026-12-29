@@ -94,12 +94,13 @@ class JingleSoulsApp {
     this._bindResize();
 
     this.clock = new THREE.Clock();
+    this._lastFrameTimeMs = 0;
     this.elapsedTime = 0;
     this.hitStopTimer = 0;
     this.hitStopCooldown = 0;
 
     window.__VR_GAME__ = this;
-    this._animate();
+    requestAnimationFrame(this._animate);
   }
 
   triggerHitStop(duration = 0.03, { force = false } = {}) {
@@ -834,6 +835,7 @@ class JingleSoulsApp {
       onSensitivityChange: (sens) => {
         this.settings.sensitivity = sens;
         this.shoulderCamera.setSensitivity(sens);
+        this.input?.setSensitivity?.(sens);
       },
       onCameraPerspectiveChange: (mode) => {
         this.setCameraPerspective(mode, { silent: true });
@@ -899,6 +901,7 @@ class JingleSoulsApp {
         this.setShadowQuality(this.settings.shadowQuality);
         this.setResolutionScale(this.settings.resolutionScale);
         this.shoulderCamera.setSensitivity(this.settings.sensitivity);
+        this.input?.setSensitivity?.(this.settings.sensitivity);
         this.setCameraPerspective(this.settings.cameraPerspective, { silent: true });
         this.audio.setEnabled(this.settings.audioEnabled);
         this.music.setEnabled(this.settings.musicEnabled);
@@ -1061,6 +1064,7 @@ class JingleSoulsApp {
         }
       }
     });
+    this.input.setSensitivity(this.settings.sensitivity);
 
     this.toolbox = initDeveloperToolbox(this);
     this.hud.setGameMode(this.gameMode);
@@ -1130,7 +1134,7 @@ class JingleSoulsApp {
     const res = this.player.triggerEstus();
     if (!res.ok) {
       if (res.reason === 'empty') {
-        this.hud.showToast('ESTUS İKSİRİ TÜKENDİ · BONFIRE (E) İLE DOLDUR', 1.5);
+        this.hud.showToast('ESTUS İKSİRİ TÜKENDİ · MILKFIRE (E) İLE DOLDUR', 1.5);
       } else if (res.reason === 'full') {
         this.hud.showToast('CANIN ZATEN TAMAMEN DOLU', 1.1);
       }
@@ -1382,16 +1386,16 @@ class JingleSoulsApp {
     this.shoulderCamera.addShake(0.08);
     const bonfireNote = this.player.swordOnly
       ? gained > 0
-        ? `BONFIRE · +${Math.round(gained)} HP & ESTUS (${this.player.estusCharges}/${this.player.estusMax})`
-        : `BONFIRE · CAN DOLU & ESTUS (${this.player.estusCharges}/${this.player.estusMax})`
+        ? `MILKFIRE · +${Math.round(gained)} HP & ESTUS (${this.player.estusCharges}/${this.player.estusMax})`
+        : `MILKFIRE · CAN DOLU & ESTUS (${this.player.estusCharges}/${this.player.estusMax})`
       : gained > 0
-        ? `KURABİYE ADAM BONFIRE · +${Math.round(gained)} HP YENİLENDİ`
-        : 'KURABİYE ADAM BONFIRE · CAN TAMAMEN DOLU';
+        ? `KURABİYE ADAM MILKFIRE · +${Math.round(gained)} HP YENİLENDİ`
+        : 'KURABİYE ADAM MILKFIRE · CAN TAMAMEN DOLU';
     this.hud.showWaveBanner(
-      this.player.swordOnly ? 'ATEŞTE DİNLENİLDİ' : 'SÜT LÜTFU',
+      this.player.swordOnly ? 'ATEŞTE DİNLENİLDİ' : 'MILKFIRE',
       bonfireNote,
       {
-        kicker: 'SITE OF GRACE',
+        kicker: 'MILKFIRE',
         isBoss: false,
         duration: 2.2
       }
@@ -1509,10 +1513,10 @@ class JingleSoulsApp {
       this.audio.playMilkGrace(true);
       this.hud.triggerMilkVeil(true);
       this.hud.showWaveBanner(
-        'SÜT LÜTFUYLA CANLANDIN',
-        'KURABİYE ADAM BONFIRE · KÖPRÜDEN ZİRVEYE DÖN',
+        'MILKFIRE İLE CANLANDIN',
+        'KURABİYE ADAM MILKFIRE · KÖPRÜDEN ZİRVEYE DÖN',
         {
-          kicker: 'SITE OF GRACE',
+          kicker: 'MILKFIRE',
           isBoss: false,
           duration: 2.6
         }
@@ -1567,10 +1571,18 @@ class JingleSoulsApp {
     });
   }
 
-  _animate = () => {
+  _animate = (frameTimeMs) => {
     requestAnimationFrame(this._animate);
 
-    const rawDt = Math.min(this.clock.getDelta(), 0.05);
+    const nowMs =
+      typeof frameTimeMs === 'number' && Number.isFinite(frameTimeMs)
+        ? frameTimeMs
+        : performance.now();
+    const rawDt =
+      this._lastFrameTimeMs > 0
+        ? Math.min(Math.max((nowMs - this._lastFrameTimeMs) * 0.001, 0.0005), 0.05)
+        : Math.min(this.clock.getDelta(), 0.05);
+    this._lastFrameTimeMs = nowMs;
     let dt = rawDt;
     let vfxDt = rawDt;
     if (this.hitStopTimer > 0) {
@@ -1583,8 +1595,24 @@ class JingleSoulsApp {
     }
     this.elapsedTime += rawDt;
 
-    if (this.input.isActive && !this.player.isDead && !this.isVictory) {
-      const { dx, dy } = this.input.consumeLookDelta();
+    // 0. Validate active Middle-Click Lock-On target BEFORE applying free-look deltas
+    // so the exact frame lock-on activates never fights a stray mouse delta!
+    let lockTargetPos = null;
+    if (this.lockTarget) {
+      if (!this._isLockTargetValid(this.lockTarget)) {
+        const oldEnt = this.lockTarget.entity;
+        const wasHooked = oldEnt === this.hook.heldDeer || oldEnt === this.hook.lockedTarget;
+        this.lockTarget = wasHooked
+          ? null
+          : this._findBestLockOnTarget({ autoSwitch: true, excludeEntity: oldEnt });
+      }
+      if (this.lockTarget) {
+        lockTargetPos = this.lockTarget.entity.getCenterWorldPos(this._lockWorldPos);
+      }
+    }
+
+    const { dx, dy } = this.input.consumeLookDelta();
+    if (this.input.isActive && !this.player.isDead && !this.isVictory && !lockTargetPos) {
       if (dx !== 0 || dy !== 0) {
         this.shoulderCamera.applyLookDelta(dx, dy);
         if (this.shoulderCamera.isFirstPersonActive()) {
@@ -1607,21 +1635,6 @@ class JingleSoulsApp {
             primaryHeld: false,
             secondaryHeld: false
           };
-
-    // 0. Validate active Middle-Click Lock-On target (auto-switch to nearest hostile on kill!)
-    let lockTargetPos = null;
-    if (this.lockTarget) {
-      if (!this._isLockTargetValid(this.lockTarget)) {
-        const oldEnt = this.lockTarget.entity;
-        const wasHooked = oldEnt === this.hook.heldDeer || oldEnt === this.hook.lockedTarget;
-        this.lockTarget = wasHooked
-          ? null
-          : this._findBestLockOnTarget({ autoSwitch: true, excludeEntity: oldEnt });
-      }
-      if (this.lockTarget) {
-        lockTargetPos = this.lockTarget.entity.getCenterWorldPos(this._lockWorldPos);
-      }
-    }
 
     // 1. Update Santa locomotion & combat state
     const playerState = this.player.update(

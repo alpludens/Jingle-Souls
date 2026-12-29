@@ -145,6 +145,7 @@ function setupIpcHandlers() {
       return { ok: false, name: 'NotFocusedError', message: 'Window is not focused' };
     }
 
+    const preferUnadjusted = process.platform === 'win32';
     try {
       return await event.sender.executeJavaScript(
         `(() => {
@@ -155,26 +156,45 @@ function setupIpcHandlers() {
           if (document.pointerLockElement === canvas) {
             return { ok: true, alreadyLocked: true };
           }
-          try {
-            const res = canvas.requestPointerLock();
-            if (res && typeof res.then === 'function') {
-              return res.then(
-                () => ({ ok: true }),
-                (err) => ({
-                  ok: false,
-                  name: err?.name || 'Error',
-                  message: String(err?.message || err)
-                })
-              );
+          const tryLock = (useUnadjusted) => {
+            try {
+              const res = useUnadjusted
+                ? canvas.requestPointerLock({ unadjustedMovement: true })
+                : canvas.requestPointerLock();
+              if (res && typeof res.then === 'function') {
+                return res.then(
+                  () => ({ ok: true, unadjusted: useUnadjusted }),
+                  (err) => {
+                    const name = err?.name || 'Error';
+                    const message = String(err?.message || err);
+                    if (
+                      useUnadjusted &&
+                      (name === 'NotSupportedError' ||
+                        name === 'TypeError' ||
+                        /unadjusted|not supported|option/i.test(message))
+                    ) {
+                      return tryLock(false);
+                    }
+                    return { ok: false, name, message };
+                  }
+                );
+              }
+              return { ok: true, unadjusted: useUnadjusted, pending: document.pointerLockElement !== canvas };
+            } catch (err) {
+              const name = err?.name || 'Error';
+              const message = String(err?.message || err);
+              if (
+                useUnadjusted &&
+                (name === 'NotSupportedError' ||
+                  name === 'TypeError' ||
+                  /unadjusted|not supported|option/i.test(message))
+              ) {
+                return tryLock(false);
+              }
+              return { ok: false, name, message };
             }
-            return { ok: true, pending: document.pointerLockElement !== canvas };
-          } catch (err) {
-            return {
-              ok: false,
-              name: err?.name || 'Error',
-              message: String(err?.message || err)
-            };
-          }
+          };
+          return tryLock(${preferUnadjusted ? 'true' : 'false'});
         })()`,
         true
       );

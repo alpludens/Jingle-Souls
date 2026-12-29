@@ -188,6 +188,7 @@ export class ShoulderCamera {
   applyLookDelta(dx, dy) {
     // While locked onto a target, keep camera smoothly tracking target without fighting hand jitter
     if (this.isLockedOn) return;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const adsScale = THREE.MathUtils.lerp(1.0, 0.65, this.staffAimBlend);
     const rate = 0.0021 * this.sensitivity * adsScale;
     this.yaw -= dx * rate;

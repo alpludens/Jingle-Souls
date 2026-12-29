@@ -3,6 +3,16 @@
 const ESCAPE_UNLOCK_COOLDOWN_MS = 1320;
 const MAX_LOCK_RETRY_ATTEMPTS = 3;
 
+function detectWindowsPlatform() {
+  if (typeof navigator === 'undefined') return false;
+  const platform =
+    navigator.userAgentData?.platform ||
+    navigator.platform ||
+    navigator.userAgent ||
+    '';
+  return /win/i.test(platform);
+}
+
 export class InputManager {
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas;
@@ -21,9 +31,16 @@ export class InputManager {
 
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
+    this.sensitivity = 1.0;
     this.isPointerLocked = false;
+    this.isUnadjustedMovementActive = false;
     this.isActive = false; // true while playing (not paused in ESC menu)
     this.isToolboxOpen = false;
+    this._isWindows = detectWindowsPlatform();
+    // On Windows, request raw WM_INPUT pointer lock to bypass SetCursorPos warp snaps,
+    // OS mouse acceleration ("Enhance pointer precision"), and fractional DPI scaling jitter.
+    // Keep macOS on standard pointer lock to preserve native Mac mouse/trackpad feel.
+    this._useUnadjustedMovement = this._isWindows;
     this._wasActiveBeforeToolbox = false;
     this._suppressNextUnlockPause = false;
     this._escapeHeld = false;
@@ -40,22 +57,66 @@ export class InputManager {
     this.lastMouseX = 0;
     this.lastMouseY = 0;
 
+    // Post-lock / viewport transition settle & adaptive Windows Chromium snap-spike filter state
+    this._lockSettleUntilMs = 0;
+    this._dropNextLockedMove = false;
+    this._settleEventsRemaining = 0;
+    this._recentMoveMag = 0;
+    this._lastValidDx = 0;
+    this._lastValidDy = 0;
+    this._lastValidMoveTs = 0;
+
     this._bindEvents();
     this._syncCursorVisibility();
+  }
+
+  setSensitivity(value) {
+    if (Number.isFinite(value)) {
+      this.sensitivity = Math.min(2.5, Math.max(0.3, value));
+    }
+  }
+
+  _resetLookFilter() {
+    this._recentMoveMag = 0;
+    this._lastValidDx = 0;
+    this._lastValidDy = 0;
+    this._lastValidMoveTs = 0;
+  }
+
+  _armPointerLockSettle({ dropFirst = true, settleMs = 140, settleEvents = 2 } = {}) {
+    this.lookDeltaX = 0;
+    this.lookDeltaY = 0;
+    this._resetLookFilter();
+    this._dropNextLockedMove = dropFirst;
+    this._settleEventsRemaining = settleEvents;
+    this._lockSettleUntilMs = performance.now() + settleMs;
+  }
+
+  _isUnadjustedUnsupportedError(err) {
+    const name = String(err?.name || '');
+    const msg = String(err?.message || '');
+    return (
+      name === 'NotSupportedError' ||
+      name === 'TypeError' ||
+      /unadjusted|not supported|option/i.test(msg)
+    );
   }
 
   _bindEvents() {
     window.addEventListener('keydown', this._onKeyDown, { passive: false });
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onWindowBlur);
+    window.addEventListener('focus', this._onViewportTransition);
+    window.addEventListener('resize', this._onViewportTransition);
 
     document.addEventListener('pointerlockchange', this._onPointerLockChange);
     document.addEventListener('pointerlockerror', this._onPointerLockError);
+    document.addEventListener('fullscreenchange', this._onViewportTransition);
 
     this.canvas.addEventListener('mousedown', this._onMouseDown);
     this.canvas.addEventListener('auxclick', this._onAuxClick);
     window.addEventListener('mouseup', this._onMouseUp);
-    window.addEventListener('mousemove', this._onMouseMove);
+    window.addEventListener('mousemove', this._onMouseMove, { passive: true });
     window.addEventListener('wheel', this._onWheel, { passive: true });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('contextmenu', this._onContextMenu);
@@ -95,12 +156,23 @@ export class InputManager {
     }, Math.max(50, Math.ceil(delayMs)));
   }
 
+  _markPointerLocked() {
+    const wasLocked = this.isPointerLocked;
+    this.isPointerLocked = true;
+    this._hasFallbackCursorPos = false;
+    this._cancelLockRetry();
+    this._pendingPointerLockOnEscapeRelease = false;
+    if (!wasLocked) {
+      this._armPointerLockSettle({ dropFirst: true, settleMs: 140, settleEvents: 2 });
+    }
+    this._syncCursorVisibility();
+  }
+
   _handlePointerLockFailure(err, { usedDesktopBridge = false, seq } = {}) {
     if (seq !== undefined && seq !== this._lockRequestSeq) return;
     if (!this.isActive || this.isToolboxOpen || this.isPointerLocked) return;
     if (document.pointerLockElement === this.canvas) {
-      this.isPointerLocked = true;
-      this._cancelLockRetry();
+      this._markPointerLocked();
       return;
     }
 
@@ -142,8 +214,7 @@ export class InputManager {
     if (!this.isActive || this.isToolboxOpen) return;
 
     if (document.pointerLockElement === this.canvas) {
-      this.isPointerLocked = true;
-      this._cancelLockRetry();
+      this._markPointerLocked();
       return;
     }
 
@@ -165,9 +236,14 @@ export class InputManager {
           if (seq !== this._lockRequestSeq) return;
           this._lockPromisePending = false;
           if (res?.ok || document.pointerLockElement === this.canvas) {
+            if (typeof res?.unadjusted === 'boolean') {
+              this.isUnadjustedMovementActive = res.unadjusted;
+              if (this._useUnadjustedMovement && !res.unadjusted) {
+                this._useUnadjustedMovement = false;
+              }
+            }
             if (document.pointerLockElement === this.canvas) {
-              this.isPointerLocked = true;
-              this._cancelLockRetry();
+              this._markPointerLocked();
             }
             return;
           }
@@ -185,35 +261,58 @@ export class InputManager {
       return;
     }
 
-    try {
-      const result = this.canvas.requestPointerLock();
-      if (result && typeof result.then === 'function') {
-        this._lockPromisePending = true;
-        result.then(
-          () => {
-            if (seq !== this._lockRequestSeq) return;
-            this._lockPromisePending = false;
-            if (document.pointerLockElement === this.canvas) {
-              this.isPointerLocked = true;
-              this._cancelLockRetry();
+    const attemptNativeLock = (useUnadjusted) => {
+      try {
+        const result = useUnadjusted
+          ? this.canvas.requestPointerLock({ unadjustedMovement: true })
+          : this.canvas.requestPointerLock();
+        if (result && typeof result.then === 'function') {
+          this._lockPromisePending = true;
+          result.then(
+            () => {
+              if (seq !== this._lockRequestSeq) return;
+              this._lockPromisePending = false;
+              this.isUnadjustedMovementActive = useUnadjusted;
+              if (document.pointerLockElement === this.canvas) {
+                this._markPointerLocked();
+              }
+            },
+            (err) => {
+              if (seq !== this._lockRequestSeq) return;
+              this._lockPromisePending = false;
+              if (useUnadjusted && this._isUnadjustedUnsupportedError(err)) {
+                this._useUnadjustedMovement = false;
+                this.isUnadjustedMovementActive = false;
+                attemptNativeLock(false);
+                return;
+              }
+              this._handlePointerLockFailure(err, { usedDesktopBridge: false, seq });
             }
-          },
-          (err) => {
-            if (seq !== this._lockRequestSeq) return;
-            this._lockPromisePending = false;
-            this._handlePointerLockFailure(err, { usedDesktopBridge: false, seq });
-          }
-        );
+          );
+        } else {
+          this.isUnadjustedMovementActive = useUnadjusted;
+        }
+      } catch (err) {
+        this._lockPromisePending = false;
+        if (useUnadjusted && this._isUnadjustedUnsupportedError(err)) {
+          this._useUnadjustedMovement = false;
+          this.isUnadjustedMovementActive = false;
+          attemptNativeLock(false);
+          return;
+        }
+        this._handlePointerLockFailure(err, { usedDesktopBridge: false, seq });
       }
-    } catch (err) {
-      this._lockPromisePending = false;
-      this._handlePointerLockFailure(err, { usedDesktopBridge: false, seq });
-    }
+    };
+
+    attemptNativeLock(this._useUnadjustedMovement);
   }
 
   requestPlay({ deferPointerLock = false } = {}) {
     const wasActive = this.isActive;
     this.isActive = true;
+    this.lookDeltaX = 0;
+    this.lookDeltaY = 0;
+    this._resetLookFilter();
     this._hasFallbackCursorPos = false;
     this._syncCursorVisibility();
 
@@ -300,6 +399,7 @@ export class InputManager {
     this.state.secondaryHeld = false;
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
+    this._resetLookFilter();
     this.isDraggingFallback = false;
     this._hasFallbackCursorPos = false;
   }
@@ -552,19 +652,91 @@ export class InputManager {
     this.callbacks.onScrollMode?.(e.deltaY > 0 ? 1 : -1);
   };
 
-  _onMouseMove = (e) => {
-    if (!this.isActive || this.isToolboxOpen) return;
-
-    if (this.isPointerLocked) {
-      // Guard against rare browser pointer-lock spike frames
-      const mx = Math.abs(e.movementX) < 400 ? e.movementX : 0;
-      const my = Math.abs(e.movementY) < 400 ? e.movementY : 0;
-      this.lookDeltaX += mx;
-      this.lookDeltaY += my;
+  _handleLockedMouseMove(e) {
+    const mx = e.movementX;
+    const my = e.movementY;
+    if (!Number.isFinite(mx) || !Number.isFinite(my) || (mx === 0 && my === 0)) {
       return;
     }
 
-    // Seamless unlocked look fallback during any brief post-ESC cooldown or pending pointer lock
+    const now = performance.now();
+    const sens = Math.min(2.5, Math.max(0.3, this.sensitivity || 1.0));
+    const effX = mx * sens;
+    const effY = my * sens;
+    const effMag = Math.hypot(effX, effY);
+
+    // 1. Post-lock / viewport-transition settle guard:
+    // Windows frequently emits a cursor-to-center warp delta on the very first event(s)
+    // right after pointer lock engages, resizes, or toggles fullscreen.
+    if (this._dropNextLockedMove) {
+      this._dropNextLockedMove = false;
+      if (now < this._lockSettleUntilMs || effMag > 35) {
+        return;
+      }
+    }
+
+    if (this._settleEventsRemaining > 0 && now < this._lockSettleUntilMs) {
+      this._settleEventsRemaining -= 1;
+      if (effMag > 55) {
+        return;
+      }
+    }
+
+    // Decay recent motion envelope smoothly while resting so fast flicks stay unobstructed
+    // while isolated Windows Chromium spike packets are caught tightly.
+    if (this._lastValidMoveTs > 0) {
+      const idleMs = Math.max(0, now - this._lastValidMoveTs);
+      this._recentMoveMag *= Math.exp(-idleMs / 80);
+    }
+
+    // 2. Hard sanity ceiling — reject the ENTIRE corrupted event on both axes together
+    if (Math.abs(effX) > 280 || Math.abs(effY) > 220 || effMag > 320) {
+      return;
+    }
+
+    // 3. Opposite-direction cursor-warp bounce-back filter (classic Windows SetCursorPos snap)
+    if (this._lastValidMoveTs > 0 && now - this._lastValidMoveTs < 55) {
+      const prevMag = Math.hypot(this._lastValidDx, this._lastValidDy);
+      if (prevMag >= 8) {
+        const dot = effX * this._lastValidDx + effY * this._lastValidDy;
+        if (dot < -0.5 * prevMag * effMag && effMag > Math.max(75, prevMag * 2.8)) {
+          return;
+        }
+      }
+    }
+
+    // 4. Adaptive discontinuous teleport-snap filter (sensitivity/DPI invariant)
+    const dynamicMax = Math.max(125, this._recentMoveMag * 4.5 + 40);
+    if (effMag > dynamicMax) {
+      return;
+    }
+
+    const attack = effMag > this._recentMoveMag ? 0.65 : 0.25;
+    this._recentMoveMag += (effMag - this._recentMoveMag) * attack;
+    this._lastValidDx = effX;
+    this._lastValidDy = effY;
+    this._lastValidMoveTs = now;
+
+    this.lookDeltaX += mx;
+    this.lookDeltaY += my;
+  }
+
+  _onMouseMove = (e) => {
+    if (!this.isActive || this.isToolboxOpen) return;
+
+    const isLocked = this.isPointerLocked && document.pointerLockElement === this.canvas;
+    if (isLocked) {
+      this._handleLockedMouseMove(e);
+      return;
+    }
+
+    // Do not mix unlocked cursor deltas while a pointer lock request is actively resolving
+    if (this._lockPromisePending) {
+      this._hasFallbackCursorPos = false;
+      return;
+    }
+
+    // Seamless unlocked look fallback during any brief post-ESC cooldown
     if (!this._hasFallbackCursorPos) {
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
@@ -577,22 +749,33 @@ export class InputManager {
     this.lastMouseX = e.clientX;
     this.lastMouseY = e.clientY;
 
-    if (Math.abs(dx) < 250) this.lookDeltaX += dx;
-    if (Math.abs(dy) < 250) this.lookDeltaY += dy;
+    if (Math.hypot(dx, dy) < 160) {
+      this.lookDeltaX += dx;
+      this.lookDeltaY += dy;
+    }
+  };
+
+  _onViewportTransition = () => {
+    if (this.isPointerLocked && document.pointerLockElement === this.canvas) {
+      this._armPointerLockSettle({ dropFirst: true, settleMs: 130, settleEvents: 2 });
+    }
   };
 
   _onPointerLockChange = () => {
     const locked = document.pointerLockElement === this.canvas;
     const wasLocked = this.isPointerLocked;
-    this.isPointerLocked = locked;
-    this._hasFallbackCursorPos = false;
 
     if (locked) {
-      this._cancelLockRetry();
-      this._pendingPointerLockOnEscapeRelease = false;
-      this._syncCursorVisibility();
+      this._markPointerLocked();
       return;
     }
+
+    this.isPointerLocked = false;
+    this._hasFallbackCursorPos = false;
+    this.isUnadjustedMovementActive = false;
+    this.lookDeltaX = 0;
+    this.lookDeltaY = 0;
+    this._resetLookFilter();
 
     if (this._suppressNextUnlockPause || this.isToolboxOpen) {
       this._suppressNextUnlockPause = false;

@@ -4,13 +4,6 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import TUNING_DEFAULTS from '../config/tuning.json';
 
 const MODEL_URL = '/models/grinch_boss.glb';
-// Royal purple fur palette override (linear RGB) applied to Grinch's 4 fur/skin materials
-const GRINCH_FUR_COLORS = {
-  Mat_FurGreen: [0.24, 0.042, 0.52],
-  Mat_FurLime: [0.42, 0.11, 0.76],
-  Mat_FurMossDark: [0.095, 0.018, 0.21],
-  Mat_EyeSocketDark: [0.042, 0.008, 0.09]
-};
 const JUMP_LANDING_BASE_RADIUS = 5.5; // Expanded AoE radius (previously 4.0) for Move 2 jump attack
 const JUMP_RING_FILL_RINGS = 6;
 const JUMP_RING_SEGS = 44;
@@ -531,10 +524,6 @@ export class GreenMonster {
 
   _cloneMat(srcMat) {
     const cloned = srcMat.clone();
-    const purpleRgb = GRINCH_FUR_COLORS[cloned.name];
-    if (purpleRgb && cloned.color) {
-      cloned.color.setRGB(purpleRgb[0], purpleRgb[1], purpleRgb[2], THREE.LinearSRGBColorSpace);
-    }
     const isEmissiveProp =
       cloned.name?.includes('EyeGlow') ||
       cloned.name?.includes('Pupil') ||
@@ -882,7 +871,7 @@ export class GrinchBossSystem {
 
     this.particles.spawnBurst(new THREE.Vector3(pos.x, sy + 0.8, pos.z), {
       count: 32,
-      palette: ['ice', 'white', 'purple', 'violet', 'red', 'gold'],
+      palette: ['ice', 'white', 'green', 'red', 'gold'],
       speed: 8.0,
       upward: 4.8,
       life: 0.8,
