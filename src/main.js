@@ -13,6 +13,7 @@ import { SantaStaffSystem } from './combat/SantaStaffSystem.js';
 import { ShoulderCamera } from './camera/ShoulderCamera.js';
 import { InputManager } from './input/InputManager.js';
 import { HudController } from './ui/HudController.js';
+import { DashStreakOverlay } from './ui/DashStreakOverlay.js';
 import { initDeveloperToolbox } from './ui/developerToolbox.js';
 import { SoundEffectsSystem } from './audio/SoundEffectsSystem.js';
 import { MusicSystem } from './audio/MusicSystem.js';
@@ -182,6 +183,8 @@ class JingleSoulsApp {
     this.audio = new SoundEffectsSystem();
     this.audio.setEnabled(this.settings.audioEnabled);
 
+    this.dashStreaks = new DashStreakOverlay(document.getElementById('dash-streaks-canvas'));
+
     this.music = new MusicSystem(this.audio, {
       enabled: this.settings.musicEnabled,
       volume: this.settings.musicVolume
@@ -241,6 +244,7 @@ class JingleSoulsApp {
       onPlayerDeath: (meta = {}) => {
         if (this.isVictoryPending || this.isVictory) return;
         this.lockTarget = null;
+        this.dashStreaks?.reset();
         this.hook.releaseGently(false);
         this.staffWeapon.forceStopActive(false);
         this.audio.playMonsterRoar();
@@ -250,6 +254,7 @@ class JingleSoulsApp {
       },
       onDashStart: (pos, dir) => {
         this.audio.playDash();
+        this.dashStreaks?.trigger(dir, this.camera);
         const trailOrigin = pos.clone().add(new THREE.Vector3(0, 0.85, 0));
         this.particles.spawnBurst(trailOrigin, {
           count: 14,
@@ -1148,6 +1153,7 @@ class JingleSoulsApp {
 
     this.audio.stopSantaHoHoHo();
     this.clearArenaEntities({ silent: true });
+    this.dashStreaks?.reset();
     this.player.resetRun({ atBonfire: false });
     this.character.sword.resetTrail();
 
@@ -1328,6 +1334,7 @@ class JingleSoulsApp {
     this.music.unlockAndStart();
     this.music.onRestartRun();
     this.lockTarget = null;
+    this.dashStreaks?.reset();
     this.hud.hideGameOver();
     this.hud.hideVictory();
     this.hud.setOverlayVisible(false);
@@ -1408,6 +1415,7 @@ class JingleSoulsApp {
       this.renderer.setPixelRatio(this._computeEffectivePixelRatio(this.settings.resolutionScale));
       this.renderer.setSize(w, h);
       this.postProcessing?.resize(w, h);
+      this.dashStreaks?.resize(w, h);
     });
   }
 
@@ -1629,6 +1637,8 @@ class JingleSoulsApp {
       lockTargetPos,
       nearBonfire
     );
+
+    this.dashStreaks?.update(rawDt);
 
     this.postProcessing.render();
   };
