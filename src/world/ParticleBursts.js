@@ -263,6 +263,8 @@ export class ParticleBursts {
       ice: new THREE.MeshBasicMaterial({ color: 0xb7ecff }),
       green: new THREE.MeshBasicMaterial({ color: 0x246b32 }),
       lime: new THREE.MeshBasicMaterial({ color: 0x66c449 }),
+      purple: new THREE.MeshBasicMaterial({ color: 0x7d36b0 }),
+      violet: new THREE.MeshBasicMaterial({ color: 0xb05ce6 }),
       gold: new THREE.MeshBasicMaterial({ color: 0xffb31a }),
       amber: new THREE.MeshBasicMaterial({ color: 0xff6210 }),
       dashOrange: new THREE.MeshBasicMaterial({ color: 0xeb8900 }),
@@ -699,7 +701,7 @@ export class ParticleBursts {
     } else if (kind === 'ice') {
       shardMats = ['ice', 'cyan', 'white'];
     } else if (targetVariant === 'boss') {
-      shardMats = ['candyRed', 'candyWhite', 'green', 'lime', 'candyGold'];
+      shardMats = ['candyRed', 'candyWhite', 'purple', 'violet', 'candyGold'];
     } else if (targetVariant === 'snow') {
       shardMats = ['ice', 'cyan', 'candyWhite', 'candyRed'];
     } else if (targetVariant === 'attack') {
