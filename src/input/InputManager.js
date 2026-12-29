@@ -399,6 +399,9 @@ export class InputManager {
         e.preventDefault();
         if (!e.repeat) this.callbacks.onToggleShoulder?.();
         break;
+      case 'KeyV':
+        if (!e.repeat) this.callbacks.onTogglePerspective?.();
+        break;
       case 'KeyH':
         if (!e.repeat) this.callbacks.onToggleReticle?.();
         break;

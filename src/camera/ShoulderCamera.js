@@ -16,7 +16,13 @@ export class ShoulderCamera {
     this.minPitch = -0.95;
     this.maxPitch = 1.05;
 
-    // Over-the-shoulder framing state (+1 = right shoulder, character on lower-left third)
+    // Over-the-shoulder / First-person framing state
+    this.perspective = 'tps'; // 'tps' | 'fps'
+    this.effectiveFps = false;
+    this.fpsBlend = 0;
+    this.fpsFovDelta = 14;
+    this.fpsEyeHeight = 1.62;
+
     this.targetShoulderSide = 1;
     this.shoulderSide = 1;
     this.sensitivity = 1.0;
@@ -75,6 +81,20 @@ export class ShoulderCamera {
     this._samplePoint = new THREE.Vector3();
   }
 
+  setPerspective(mode = 'tps') {
+    const next = mode === 'fps' ? 'fps' : 'tps';
+    this.perspective = next;
+    return this.perspective;
+  }
+
+  togglePerspective() {
+    return this.setPerspective(this.perspective === 'fps' ? 'tps' : 'fps');
+  }
+
+  isFirstPersonActive() {
+    return this.effectiveFps;
+  }
+
   toggleShoulder() {
     this.targetShoulderSide *= -1;
     return this.targetShoulderSide;
@@ -131,6 +151,8 @@ export class ShoulderCamera {
 
   getTelemetry() {
     return {
+      perspective: this.perspective,
+      effectiveFps: this.effectiveFps,
       previewStance: this.previewStance,
       isLockedOn: this.isLockedOn,
       aimBlend: this.aimBlend,
@@ -169,7 +191,9 @@ export class ShoulderCamera {
     const adsScale = THREE.MathUtils.lerp(1.0, 0.65, this.staffAimBlend);
     const rate = 0.0021 * this.sensitivity * adsScale;
     this.yaw -= dx * rate;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * rate, this.minPitch, this.maxPitch);
+    const minP = this.effectiveFps ? -1.26 : this.minPitch;
+    const maxP = this.effectiveFps ? 1.28 : this.maxPitch;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * rate, minP, maxP);
   }
 
   update(playerState, dt, elapsedTime, lockTargetPos = null, { isTitleScreen = false } = {}) {
@@ -177,6 +201,7 @@ export class ShoulderCamera {
       position,
       horizontalSpeed,
       isGrounded,
+      isDead = false,
       isCrouching,
       isSprinting,
       isDashing,
@@ -190,6 +215,25 @@ export class ShoulderCamera {
     const isRifle = weaponMode === 2;
     const realLockedOn = Boolean(lockTargetPos);
     this.isLockedOn = realLockedOn;
+
+    // FPS activates during active gameplay; Title Screen, Boss Grab/Throw & Death cinematically show TPS!
+    const wantFps =
+      this.perspective === 'fps' &&
+      !isTitleScreen &&
+      !isDead &&
+      !isGrabbedByBoss &&
+      !isBossThrown;
+    const wasEffectiveFps = this.effectiveFps;
+    this.effectiveFps = wantFps;
+    if (wantFps && !wasEffectiveFps) {
+      // Snap cleanly into first-person to avoid clipping through the back of the head
+      this.fpsBlend = 1;
+      this.currentDistance = 0;
+    } else if (!wantFps) {
+      this.fpsBlend = damp(this.fpsBlend, 0, 14, dt);
+    } else {
+      this.fpsBlend = 1;
+    }
 
     // Resolve effective framing states (supports non-destructive preview override inside Developer Toolbox)
     const effAiming =
@@ -229,12 +273,13 @@ export class ShoulderCamera {
     this.fovPunch = damp(this.fovPunch, 0, 18, dt);
     this.punchOffset.multiplyScalar(Math.exp(-22 * dt));
 
-    // Smooth FOV transition (+ per-state Lock-On & Aim FOV offsets, Shift Dash kick, combat impacts & Boss Grab/Throw)
+    // Smooth FOV transition (+ FPS wider FOV, Lock-On & Aim FOV offsets, Shift Dash kick, combat impacts & Boss Grab/Throw)
     const normalFov =
       THREE.MathUtils.lerp(this.baseFov, this.baseFov + 5.5, this.sprintBlend) -
       this.crouchBlend * 1.5;
     const baseTargetFov =
       normalFov +
+      this.fpsFovDelta * this.fpsBlend +
       this.lockOnFovDelta * this.lockOnBlend +
       this.aimFovDelta * this.aimBlend;
     const targetFov = THREE.MathUtils.clamp(
@@ -244,7 +289,7 @@ export class ShoulderCamera {
         this.grabThrowBlend * 6.0 +
         this.fovPunch,
       32,
-      110
+      112
     );
     this.currentFov = damp(this.currentFov, targetFov, 13, dt);
     if (Math.abs(this.camera.fov - this.currentFov) > 0.01) {
@@ -260,8 +305,10 @@ export class ShoulderCamera {
       const pivotHoriz = Math.hypot(pivotToX, pivotToZ);
       this.lastLockDistance = pivotHoriz;
 
-      // Fade out shoulder lateral parallax up close so orbiting a boss never hits a shoulder singularity
-      const shoulderWeight = THREE.MathUtils.smoothstep(pivotHoriz, 1.4, 4.5);
+      // Fade out shoulder lateral parallax up close (and disable completely in FPS)
+      const shoulderWeight = this.effectiveFps
+        ? 0
+        : THREE.MathUtils.smoothstep(pivotHoriz, 1.4, 4.5);
       const originX =
         this.smoothedPivot.x + Math.cos(this.yaw) * 0.54 * this.shoulderSide * shoulderWeight;
       const originY = this.smoothedPivot.y;
@@ -334,7 +381,9 @@ export class ShoulderCamera {
     const titleYawOffset = Math.sin(elapsedTime * 0.24) * 0.20 * this.titleBlend;
     const titlePitchOffset = -0.10 * this.titleBlend;
     const effYaw = this.yaw + titleYawOffset;
-    const effPitch = THREE.MathUtils.clamp(this.pitch + titlePitchOffset, this.minPitch, this.maxPitch);
+    const minP = this.effectiveFps ? -1.26 : this.minPitch;
+    const maxP = this.effectiveFps ? 1.28 : this.maxPitch;
+    const effPitch = THREE.MathUtils.clamp(this.pitch + titlePitchOffset, minP, maxP);
 
     const cosPitch = Math.cos(effPitch);
     const sinPitch = Math.sin(effPitch);
@@ -350,17 +399,19 @@ export class ShoulderCamera {
       this.bobPhase += dt * (6.2 + this.sprintBlend * 3.4);
     }
     const bobScale = 1.0 - this.aimBlend * 0.82;
-    const walkBobY = Math.sin(this.bobPhase * 2) * 0.02 * moveRatio * bobScale;
-    const walkBobX = Math.cos(this.bobPhase) * 0.013 * moveRatio * bobScale;
+    const fpsBobBoost = this.effectiveFps ? 1.65 : 1.0;
+    const walkBobY = Math.sin(this.bobPhase * 2) * 0.02 * fpsBobBoost * moveRatio * bobScale;
+    const walkBobX = Math.cos(this.bobPhase) * 0.013 * fpsBobBoost * moveRatio * bobScale;
     const idleBreathY = Math.sin(elapsedTime * 1.7) * 0.005 * bobScale;
 
     const lockOnHeightDelta = this.lockOnHeight - this.normalHeight;
     const aimHeightDelta = this.aimHeight - this.normalHeight;
-    const standPivotY = THREE.MathUtils.clamp(
+    const tpsStandPivotY = THREE.MathUtils.clamp(
       this.normalHeight + lockOnHeightDelta * this.lockOnBlend + aimHeightDelta * this.aimBlend,
       0.65,
       4.2
     );
+    const standPivotY = THREE.MathUtils.lerp(tpsStandPivotY, this.fpsEyeHeight, this.fpsBlend);
     const crouchDrop = THREE.MathUtils.lerp(0.48, 0.44, this.aimBlend);
     const crouchPivotY = Math.max(0.55, standPivotY - crouchDrop);
     const targetPivotY =
@@ -373,10 +424,17 @@ export class ShoulderCamera {
       position.z
     );
 
-    if (!this.initialized) {
-      this.smoothedPivot.copy(this._desiredPivot);
-      this.currentPivotHeight = targetPivotY;
-      this.initialized = true;
+    if (!this.initialized || this.effectiveFps) {
+      // In FPS, keep horizontal eye position tightly locked to player body to prevent movement lag jitter
+      this.smoothedPivot.x = this._desiredPivot.x;
+      this.smoothedPivot.z = this._desiredPivot.z;
+      this.smoothedPivot.y = !this.initialized
+        ? this._desiredPivot.y
+        : damp(this.smoothedPivot.y, this._desiredPivot.y, 22, dt);
+      if (!this.initialized) {
+        this.currentPivotHeight = targetPivotY;
+        this.initialized = true;
+      }
     } else {
       this.smoothedPivot.x = damp(this.smoothedPivot.x, this._desiredPivot.x, 24, dt);
       this.smoothedPivot.z = damp(this.smoothedPivot.z, this._desiredPivot.z, 24, dt);
@@ -386,66 +444,73 @@ export class ShoulderCamera {
     const lateralExplore = THREE.MathUtils.lerp(0.68, 0.58, this.crouchBlend);
     const lateralAim = 0.54;
     const lateralAimWeight = Math.max(this.rifleBlend * 0.55, this.staffAimBlend);
-    const lateralOffset =
+    const tpsLateral =
       (THREE.MathUtils.lerp(lateralExplore, lateralAim, lateralAimWeight) * this.shoulderSide +
         walkBobX) *
       (1 - this.titleBlend * 0.85);
+    const lateralOffset = THREE.MathUtils.lerp(tpsLateral, walkBobX * 0.45, this.fpsBlend);
 
     this._shoulderOrigin.copy(this.smoothedPivot).addScaledVector(this._right, lateralOffset);
 
-    // Arena combat camera distance (wider cinematic framing on Title Screen, gliding smoothly into combat)
+    // Arena combat camera distance (0 in FPS, wider cinematic framing on Title Screen)
     const exploreDist =
       THREE.MathUtils.lerp(4.05, 4.55, this.sprintBlend) - this.crouchBlend * 0.35;
     const staffDist = THREE.MathUtils.lerp(exploreDist, 2.25, this.staffAimBlend);
     const baseDist = THREE.MathUtils.lerp(staffDist, 2.85, this.rifleBlend);
-    const desiredDist =
+    const tpsDesiredDist =
       baseDist -
       this.parryBlend * 0.16 +
       this.dashBlend * 0.42 +
       this.grabThrowBlend * 1.15 +
       this.titleBlend * 2.15;
+    const desiredDist = tpsDesiredDist * (1 - this.fpsBlend);
 
-    // Floor clearance along camera arm
-    let safeDist = desiredDist;
-    const steps = 6;
-    const minClearance = 0.44;
-    for (let i = 1; i <= steps; i++) {
-      const d = desiredDist * (i / steps);
-      this._samplePoint.copy(this._shoulderOrigin).addScaledVector(this._forward, -d);
-      const groundY = this.arena.getHeightAt(this._samplePoint.x, this._samplePoint.z);
-      if (this._samplePoint.y < groundY + minClearance) {
-        safeDist = Math.min(safeDist, Math.max(0.85, d * 0.85));
-        break;
-      }
-    }
-
-    const distLambda = safeDist < this.currentDistance ? 22 : 9;
-    this.currentDistance = damp(this.currentDistance, safeDist, distLambda, dt);
-
-    this._desiredCamPos
-      .copy(this._shoulderOrigin)
-      .addScaledVector(this._forward, -this.currentDistance);
-
-    // Analytical Colosseum perimeter wall + pillar sightline collision!
-    if (this.arena.resolveCameraPosition) {
-      this.arena.resolveCameraPosition(
-        this._shoulderOrigin,
-        this._desiredCamPos,
-        this._resolvedCamPos
-      );
+    if (this.effectiveFps) {
+      this.currentDistance = 0;
+      this._resolvedCamPos.copy(this._shoulderOrigin);
     } else {
-      this._resolvedCamPos.copy(this._desiredCamPos);
+      // Floor clearance along camera arm
+      let safeDist = desiredDist;
+      const steps = 6;
+      const minClearance = 0.44;
+      for (let i = 1; i <= steps; i++) {
+        const d = desiredDist * (i / steps);
+        this._samplePoint.copy(this._shoulderOrigin).addScaledVector(this._forward, -d);
+        const groundY = this.arena.getHeightAt(this._samplePoint.x, this._samplePoint.z);
+        if (this._samplePoint.y < groundY + minClearance) {
+          safeDist = Math.min(safeDist, Math.max(0.85, d * 0.85));
+          break;
+        }
+      }
+
+      const distLambda = safeDist < this.currentDistance ? 22 : 9;
+      this.currentDistance = damp(this.currentDistance, safeDist, distLambda, dt);
+
+      this._desiredCamPos
+        .copy(this._shoulderOrigin)
+        .addScaledVector(this._forward, -this.currentDistance);
+
+      // Analytical Colosseum perimeter wall + pillar sightline collision!
+      if (this.arena.resolveCameraPosition) {
+        this.arena.resolveCameraPosition(
+          this._shoulderOrigin,
+          this._desiredCamPos,
+          this._resolvedCamPos
+        );
+      } else {
+        this._resolvedCamPos.copy(this._desiredCamPos);
+      }
     }
 
     // Apply subtle impact camera shake + damped directional impact recoil punch
     if (this.shakeIntensity > 0.005) {
-      const s = this.shakeIntensity * 0.24;
+      const s = this.shakeIntensity * (this.effectiveFps ? 0.14 : 0.24);
       this._resolvedCamPos.x += (Math.random() - 0.5) * s;
       this._resolvedCamPos.y += (Math.random() - 0.5) * s;
       this._resolvedCamPos.z += (Math.random() - 0.5) * s;
     }
     if (this.punchOffset.lengthSq() > 0.00001) {
-      this._resolvedCamPos.add(this.punchOffset);
+      this._resolvedCamPos.addScaledVector(this.punchOffset, this.effectiveFps ? 0.45 : 1.0);
     }
 
     this.camera.position.copy(this._resolvedCamPos);

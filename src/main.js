@@ -7,6 +7,7 @@ import { GrinchBossSystem } from './world/GrinchBossSystem.js';
 import { WaveDirector } from './world/WaveDirector.js';
 import { SantaCharacterModel } from './player/SantaCharacterModel.js';
 import { AshenKnightCharacterModel } from './player/AshenKnightCharacterModel.js';
+import { FirstPersonViewModel } from './player/FirstPersonViewModel.js';
 import { PlayerController, CHARACTER_PROFILES } from './player/PlayerController.js';
 import { CandyCaneHookSystem } from './player/CandyCaneHookSystem.js';
 import { CandyRifleSystem } from './combat/CandyRifleSystem.js';
@@ -27,6 +28,7 @@ const DEFAULT_SETTINGS = {
   torchIntensity: TUNING_DEFAULTS.atmo_torchIntensity,
   auroraIntensity: TUNING_DEFAULTS.atmo_auroraIntensity,
   sensitivity: 1.0,
+  cameraPerspective: 'tps',
   showReticle: true,
   showHud: true,
   audioEnabled: TUNING_DEFAULTS.sfx_enabled,
@@ -150,9 +152,10 @@ class JingleSoulsApp {
     this.camera = new THREE.PerspectiveCamera(
       TUNING_DEFAULTS.atmo_cameraFov,
       window.innerWidth / window.innerHeight,
-      0.1,
+      0.06,
       260
     );
+    this.scene.add(this.camera);
 
     this.postProcessing = new PostProcessingSystem(this.renderer, this.scene, this.camera, {
       bloomEnabled: this.settings.bloomEnabled,
@@ -214,10 +217,13 @@ class JingleSoulsApp {
         this.audio.playParry();
         this.character.snapParryPose();
         this.character.sword.triggerParryFlash();
+        this.fpViewModel?.snapParryPose();
+        this.fpViewModel?.triggerParryFlash();
         this.hud.triggerParryFlash();
       },
       onParryEnd: () => {
         this.character.sword.fadeParryFlash();
+        this.fpViewModel?.fadeParryFlash();
       },
       onPlayerDamaged: (amount, _hp, _ko, meta = {}) => {
         if (meta.isDoT) {
@@ -334,6 +340,7 @@ class JingleSoulsApp {
         this.player.onSuccessfulSekiroParry();
         this.audio.playSekiroParry();
         this.character.sword.triggerSekiroDeflect();
+        this.fpViewModel?.triggerSekiroDeflect();
         this.hud.triggerSekiroParryFlash();
         this.hud.spawnFloatingText(contactPos, 'PARRY!', 'parry');
         this.shoulderCamera.addImpactPunch(0.24, 1.5);
@@ -441,6 +448,7 @@ class JingleSoulsApp {
           this.audio.playSekiroParry();
           this.audio.playMonsterBellJingle(0.95);
           this.character.sword.triggerSekiroDeflect();
+          this.fpViewModel?.triggerSekiroDeflect();
           this.hud.triggerSekiroParryFlash();
           this.hud.spawnFloatingText(worldPos, 'PARRY!', 'parry');
           this.shoulderCamera.addImpactPunch(0.26, 1.7);
@@ -765,7 +773,11 @@ class JingleSoulsApp {
 
     this.shoulderCamera = new ShoulderCamera(this.camera, this.arena);
     this.shoulderCamera.setSensitivity(this.settings.sensitivity);
+    this.shoulderCamera.setPerspective(this.settings.cameraPerspective);
     this.shoulderCamera.snapToPlayer(this.player.position);
+
+    this.fpViewModel = new FirstPersonViewModel(this.scene, this.camera);
+    this.fpViewModel.setCharacter(this.characterId);
 
     this.hud = new HudController(this.settings, {
       onPlay: () => {
@@ -822,6 +834,9 @@ class JingleSoulsApp {
       onSensitivityChange: (sens) => {
         this.settings.sensitivity = sens;
         this.shoulderCamera.setSensitivity(sens);
+      },
+      onCameraPerspectiveChange: (mode) => {
+        this.setCameraPerspective(mode, { silent: true });
       },
       onAudioChange: (enabled) => {
         this.settings.audioEnabled = enabled;
@@ -884,6 +899,7 @@ class JingleSoulsApp {
         this.setShadowQuality(this.settings.shadowQuality);
         this.setResolutionScale(this.settings.resolutionScale);
         this.shoulderCamera.setSensitivity(this.settings.sensitivity);
+        this.setCameraPerspective(this.settings.cameraPerspective, { silent: true });
         this.audio.setEnabled(this.settings.audioEnabled);
         this.music.setEnabled(this.settings.musicEnabled);
         this.music.setVolume(this.settings.musicVolume);
@@ -1024,7 +1040,12 @@ class JingleSoulsApp {
         this._switchWeaponMode(next);
       },
       onToggleCrouch: () => this.player.toggleCrouch(),
-      onToggleShoulder: () => this.shoulderCamera.toggleShoulder(),
+      onToggleShoulder: () => {
+        if (!this.shoulderCamera.isFirstPersonActive()) {
+          this.shoulderCamera.toggleShoulder();
+        }
+      },
+      onTogglePerspective: () => this.toggleCameraPerspective(),
       onToggleReticle: () => this.hud.toggleReticle(),
       onSandboxSpawnBoss: () => this.spawnSandboxBoss(),
       onSandboxSpawnNormalDeer: () => this.spawnSandboxNormalDeer(),
@@ -1064,21 +1085,45 @@ class JingleSoulsApp {
 
     const profile = this.player.setCharacterProfile(targetId);
 
+    const isFpsActive = Boolean(this.shoulderCamera?.isFirstPersonActive?.());
     for (const [id, model] of Object.entries(this.characters)) {
       const isTarget = id === targetId;
-      model.setVisible(isTarget);
+      model.setVisible(isTarget && !isFpsActive);
       if (isTarget) {
         model.syncRootTransform(this.player.position, this.player.lowerYaw);
         model.sword.resetTrail();
       }
     }
     this.character = this.characters[targetId];
+    this.fpViewModel?.setCharacter(targetId);
     this.hud.setCharacter(targetId, profile);
     this.toolbox?.syncCharacter?.(targetId);
 
     if (changed && !silent && this.input.isActive) {
       this.hud.showToast(`KARAKTER: ${profile.name} (${profile.weaponName})`, 1.7);
     }
+  }
+
+  setCameraPerspective(mode = 'tps', { silent = false } = {}) {
+    const next = mode === 'fps' ? 'fps' : 'tps';
+    const changed = next !== this.settings.cameraPerspective;
+    this.settings.cameraPerspective = next;
+    this.shoulderCamera?.setPerspective(next);
+    this.hud?.syncCameraPerspective?.(next);
+    this.character?.sword?.resetTrail?.();
+    this.fpViewModel?.resetTrail?.();
+
+    if (changed && !silent && this.input?.isActive) {
+      this.hud?.showToast(
+        next === 'fps' ? 'KAMERA: 1. ŞAHIS (FPS)' : 'KAMERA: 3. ŞAHIS (TPS)',
+        1.3
+      );
+    }
+  }
+
+  toggleCameraPerspective() {
+    const next = this.settings.cameraPerspective === 'fps' ? 'tps' : 'fps';
+    this.setCameraPerspective(next);
   }
 
   _triggerEstusFlask() {
@@ -1093,10 +1138,16 @@ class JingleSoulsApp {
   }
 
   _getCaneTipPos() {
+    if (this.shoulderCamera?.isFirstPersonActive?.() && this.fpViewModel) {
+      return this.fpViewModel.getMuzzleWorldPos(this._caneTipPos);
+    }
     return this.character.sword.getMuzzleWorldPos(this._caneTipPos);
   }
 
   _getUCrookPos() {
+    if (this.shoulderCamera?.isFirstPersonActive?.() && this.fpViewModel) {
+      return this.fpViewModel.getUCrookWorldPos(this._uCrookPos);
+    }
     return this.character.sword.getUCrookWorldPos(this._uCrookPos);
   }
 
@@ -1242,6 +1293,7 @@ class JingleSoulsApp {
     this.dashStreaks?.reset();
     this.player.resetRun({ atBonfire: false });
     this.character.sword.resetTrail();
+    this.fpViewModel?.resetTrail();
 
     this.gameMode = 'endless';
     this.waveDirector.reset('endless');
@@ -1442,6 +1494,7 @@ class JingleSoulsApp {
     this.monsters.clearAll();
     const bonfireSpot = this.player.resetRun({ atBonfire: respawnAtBonfire });
     this.character.sword.resetTrail();
+    this.fpViewModel?.resetTrail();
 
     if (bonfireSpot) {
       this.shoulderCamera.yaw = bonfireSpot.cameraYaw;
@@ -1534,6 +1587,9 @@ class JingleSoulsApp {
       const { dx, dy } = this.input.consumeLookDelta();
       if (dx !== 0 || dy !== 0) {
         this.shoulderCamera.applyLookDelta(dx, dy);
+        if (this.shoulderCamera.isFirstPersonActive()) {
+          this.fpViewModel?.addLookSway(dx, dy);
+        }
       }
     }
 
@@ -1589,8 +1645,22 @@ class JingleSoulsApp {
       isTitleScreen: this.hud.isTitleScreenActive()
     });
 
-    // 3. Update Tactical Santa character rig first so cane muzzle & 'U' crook world positions are 0-frame-lag accurate!
-    this.character.update(playerState, this.lastHookState, dt, this.camera, rawDt);
+    // 3. Update active character rig (TPS full body OR FPS camera-space arms & sword) for 0-frame-lag weapon anchors!
+    const isFpsActive = this.shoulderCamera.isFirstPersonActive();
+    if (isFpsActive) {
+      if (this.character.root.visible) {
+        this.character.setVisible(false);
+      }
+      this.character.syncRootTransform(this.player.position, this.player.lowerYaw);
+      this.fpViewModel.setVisible(true);
+      this.fpViewModel.update(playerState, this.lastHookState, dt, this.elapsedTime, rawDt);
+    } else {
+      this.fpViewModel.setVisible(false);
+      if (!this.character.root.visible) {
+        this.character.setVisible(true);
+      }
+      this.character.update(playerState, this.lastHookState, dt, this.camera, rawDt);
+    }
     const caneTipPos = this._getCaneTipPos();
     const uCrookPos = this._getUCrookPos();
 

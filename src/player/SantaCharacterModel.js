@@ -482,6 +482,7 @@ export class SantaCapeCloth {
 
   setVisible(visible) {
     const show = Boolean(visible);
+    if (this.mesh.visible === show) return;
     this.mesh.visible = show;
     if (this.hemFurMesh) {
       this.hemFurMesh.visible = show;
@@ -1094,6 +1095,7 @@ export class SantaCharacterModel {
 
   setVisible(visible) {
     const show = Boolean(visible);
+    if (this.root.visible === show) return;
     this.root.visible = show;
     if (this.contactShadow) {
       this.contactShadow.visible = show;

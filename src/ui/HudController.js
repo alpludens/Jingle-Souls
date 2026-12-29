@@ -223,7 +223,9 @@ export class HudController {
     this.shaderDitherSlider = document.getElementById('slider-shader-dither');
     this.shaderDitherVal = document.getElementById('val-shader-dither');
 
-    // Performance & Quality Controls
+    // Performance & Quality Controls + Camera Perspective
+    this.cameraPerspectiveBtns = Array.from(document.querySelectorAll('[data-camera-perspective]'));
+    this.cameraPerspectiveVal = document.getElementById('val-camera-perspective');
     this.resScaleBtns = Array.from(document.querySelectorAll('[data-res-scale]'));
     this.resScaleVal = document.getElementById('val-res-scale');
     this.shadowQualityBtns = Array.from(document.querySelectorAll('[data-shadow-quality]'));
@@ -291,6 +293,18 @@ export class HudController {
 
     this.syncShaderControls(this.settings);
     this.syncGraphicsControls(this.settings);
+    this.syncCameraPerspective(this.settings.cameraPerspective);
+  }
+
+  syncCameraPerspective(mode = 'tps') {
+    const next = mode === 'fps' ? 'fps' : 'tps';
+    this.settings.cameraPerspective = next;
+    if (this.cameraPerspectiveVal) {
+      this.cameraPerspectiveVal.textContent = next === 'fps' ? 'FPS' : 'TPS';
+    }
+    for (const btn of this.cameraPerspectiveBtns) {
+      btn.classList.toggle('is-active', btn.dataset.cameraPerspective === next);
+    }
   }
 
   setSettingsTab(tabId, { playSound = false } = {}) {
@@ -387,6 +401,16 @@ export class HudController {
     if (this.resScaleVal) {
       this.resScaleVal.textContent = `${scale.toFixed(2).replace(/\.00$/, '.0')}×`;
     }
+    for (const btn of this.cameraPerspectiveBtns) {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.cameraPerspective;
+        if (!mode) return;
+        this.syncCameraPerspective(mode);
+        this.callbacks.onMenuHover?.();
+        this.callbacks.onCameraPerspectiveChange?.(mode);
+      });
+    }
+
     for (const btn of this.resScaleBtns) {
       const btnVal = parseFloat(btn.dataset.resScale);
       btn.classList.toggle('is-active', Math.abs(btnVal - scale) < 0.02);
@@ -769,6 +793,16 @@ export class HudController {
       this.syncShaderControls({ ditherStrength: strength });
       this.callbacks.onShaderChange?.({ ditherStrength: strength });
     });
+
+    for (const btn of this.cameraPerspectiveBtns) {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.cameraPerspective;
+        if (!mode) return;
+        this.syncCameraPerspective(mode);
+        this.callbacks.onMenuHover?.();
+        this.callbacks.onCameraPerspectiveChange?.(mode);
+      });
+    }
 
     for (const btn of this.resScaleBtns) {
       btn.addEventListener('click', () => {

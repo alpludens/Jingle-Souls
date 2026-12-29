@@ -935,6 +935,24 @@ export function initDeveloperToolbox(app) {
           <div class="dev-toolbox-body">
             <div class="dev-toolbox-section">
               ${buildSectionHeader(
+                'Kamera Perspektifi (V)',
+                ICONS.camera,
+                `<span class="dev-toolbox-status-pill" id="dtb-cam-persp-pill">TPS</span>`
+              )}
+              <div class="dev-toolbox-action-row">
+                <button type="button" class="dev-toolbox-btn btn-accent" data-cam-persp="tps">
+                  ${ICONS.camera}
+                  <span>3. Şahıs (TPS)</span>
+                </button>
+                <button type="button" class="dev-toolbox-btn btn-secondary" data-cam-persp="fps">
+                  ${ICONS.eye}
+                  <span>1. Şahıs (FPS)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader(
                 'Duruş Önizleme',
                 ICONS.eye,
                 `<span class="dev-toolbox-status-pill" id="dtb-cam-stance-pill">OTO</span>`
@@ -1082,6 +1100,8 @@ export function initDeveloperToolbox(app) {
           ${buildDetailFooterHTML()}
         `;
 
+        const perspPill = container.querySelector('#dtb-cam-persp-pill');
+        const perspBtns = Array.from(container.querySelectorAll('[data-cam-persp]'));
         const stancePill = container.querySelector('#dtb-cam-stance-pill');
         const liveStateEl = container.querySelector('#dtb-cam-live-state');
         const liveReadoutEl = container.querySelector('#dtb-cam-live-readout');
@@ -1096,11 +1116,27 @@ export function initDeveloperToolbox(app) {
 
         const refreshCameraStatus = () => {
           const tel = app.shoulderCamera?.getTelemetry?.();
+          const persp = tel?.perspective ?? app.settings?.cameraPerspective ?? 'tps';
+          if (perspPill) perspPill.textContent = persp === 'fps' ? 'FPS' : 'TPS';
+          for (const btn of perspBtns) {
+            const selected = btn.dataset.camPersp === persp;
+            btn.classList.toggle('btn-accent', selected);
+            btn.classList.toggle('btn-secondary', !selected);
+          }
           const preview = tel?.previewStance ?? 'auto';
           if (stancePill) {
             stancePill.textContent = preview === 'auto' ? 'OTO' : `ÖNİZLEME: ${STANCE_TR[preview] || preview}`;
           }
-          for (const btn of previewBtns) {
+          for (const btn of perspBtns) {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.camPersp;
+            app.setCameraPerspective?.(mode, { silent: true });
+            refreshCameraStatus();
+            api.showToast(mode === 'fps' ? 'Kamera: 1. Şahıs (FPS)' : 'Kamera: 3. Şahıs (TPS)');
+          });
+        }
+
+        for (const btn of previewBtns) {
             const selected = btn.dataset.camPreview === preview;
             btn.classList.toggle('btn-accent', selected);
             btn.classList.toggle('btn-secondary', !selected);
@@ -1237,6 +1273,15 @@ export function initDeveloperToolbox(app) {
           onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnCloseRadius']),
           onDirtyChange: api.refreshDirtyIndicators
         });
+
+        for (const btn of perspBtns) {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.camPersp;
+            app.setCameraPerspective?.(mode, { silent: true });
+            refreshCameraStatus();
+            api.showToast(mode === 'fps' ? 'Kamera: 1. Şahıs (FPS)' : 'Kamera: 3. Şahıs (TPS)');
+          });
+        }
 
         for (const btn of previewBtns) {
           btn.addEventListener('click', () => {

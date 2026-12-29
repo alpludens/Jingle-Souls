@@ -616,6 +616,17 @@
                 <div class="settings-section subview-settings-section">
                   <div class="section-label">ATMOSFER &amp; KAMERA</div>
 
+                  <div class="perf-control-group">
+                    <div class="control-head">
+                      <span>KAMERA GÖRÜNÜMÜ (V)</span>
+                      <span id="val-camera-perspective" class="control-value">TPS</span>
+                    </div>
+                    <div class="gothic-segment-group" id="seg-camera-perspective" role="group" aria-label="Kamera Görünümü">
+                      <button type="button" class="gothic-segment-btn is-active" data-camera-perspective="tps">3. ŞAHIS (TPS)</button>
+                      <button type="button" class="gothic-segment-btn" data-camera-perspective="fps">1. ŞAHIS (FPS)</button>
+                    </div>
+                  </div>
+
                   <div class="control-group">
                     <div class="control-head">
                       <label for="slider-fog">GECE SİSİ YOĞUNLUĞU</label>
@@ -832,7 +843,8 @@
                   <div class="bind-row"><span class="bind-keys"><kbd>SHIFT</kbd></span><span class="bind-desc">Kaçınma Dash (i-frame)</span></div>
                   <div class="bind-row"><span class="bind-keys"><kbd>SPACE</kbd></span><span class="bind-desc">Zıpla</span></div>
                   <div class="bind-row"><span class="bind-keys"><kbd>C</kbd> / <kbd>CTRL</kbd></span><span class="bind-desc">Eğil</span></div>
-                  <div class="bind-row"><span class="bind-keys"><kbd>Q</kbd> / <kbd>TAB</kbd></span><span class="bind-desc">Omuz Kamerası Değiştir</span></div>
+                  <div class="bind-row"><span class="bind-keys"><kbd>V</kbd></span><span class="bind-desc">Kamera Görünümü (TPS / FPS)</span></div>
+                  <div class="bind-row"><span class="bind-keys"><kbd>Q</kbd> / <kbd>TAB</kbd></span><span class="bind-desc">Omuz Kamerası Değiştir (TPS)</span></div>
                   <div class="bind-row"><span class="bind-keys"><kbd>MMB</kbd></span><span class="bind-desc">Hedefe Kilitle (Lock-On)</span></div>
                   <div class="bind-row"><span class="bind-keys"><kbd>H</kbd></span><span class="bind-desc">Nişangahı Gizle / Göster</span></div>
                 </div>
