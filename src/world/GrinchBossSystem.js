@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import TUNING_DEFAULTS from '../config/tuning.json';
 
 const MODEL_URL = '/models/grinch_boss.glb';
 // Royal purple fur palette override (linear RGB) applied to Grinch's 4 fur/skin materials
@@ -756,11 +757,11 @@ export class GrinchBossSystem {
 
     this.monsters = [];
     this.config = {
-      scale: 1.0,
-      spawnDistance: 12.0,
-      maxHp: 666,
-      moveSpeed: 5.4,
-      aiEnabled: true
+      scale: TUNING_DEFAULTS.spawner_monsterScale,
+      spawnDistance: TUNING_DEFAULTS.spawner_spawnDistance,
+      maxHp: TUNING_DEFAULTS.spawner_monsterMaxHp,
+      moveSpeed: TUNING_DEFAULTS.spawner_monsterSpeed,
+      aiEnabled: TUNING_DEFAULTS.spawner_monsterAiEnabled
     };
 
     this.templateGltf = null;

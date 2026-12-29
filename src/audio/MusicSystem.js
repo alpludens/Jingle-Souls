@@ -9,6 +9,8 @@
 //   - boss2 : Same loudness, unhinged Dual-Octave Stereo Violin Trill Frenzy + All-String 16th Assault + Soprano Choir
 // Plus 3 equal-loudness orchestral one-shot stingers (Boss Enter, Phase 2 Shift, Boss Victory).
 
+import TUNING_DEFAULTS from '../config/tuning.json';
+
 const LOOP_DURATION_SEC = 51.2;
 
 const STEM_URLS = {
@@ -51,8 +53,8 @@ export class MusicSystem {
     this.ambientAudio = ambientAudio;
     this.ctx = null;
 
-    this.enabled = options.enabled ?? true;
-    this.volume = options.volume ?? 0.75; // 0.0 .. 1.0
+    this.enabled = options.enabled ?? TUNING_DEFAULTS.music_enabled;
+    this.volume = options.volume ?? TUNING_DEFAULTS.music_volume; // 0.0 .. 1.0
 
     // State machine
     this.overrideMode = 'auto'; // 'auto' | 'wave' | 'boss1' | 'boss2'

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import TUNING_DEFAULTS from '../config/tuning.json';
 
 function damp(current, target, lambda, dt) {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
@@ -21,20 +22,20 @@ export class ShoulderCamera {
     this.sensitivity = 1.0;
 
     // Configurable camera heights (m above player feet)
-    this.normalHeight = 1.62;
-    this.lockOnHeight = 1.62;
-    this.aimHeight = 1.52;
+    this.normalHeight = TUNING_DEFAULTS.cam_normalHeight;
+    this.lockOnHeight = TUNING_DEFAULTS.cam_lockOnHeight;
+    this.aimHeight = TUNING_DEFAULTS.cam_aimHeight;
 
     // Slightly wider arena combat framing for clean 360-degree Colosseum readability
-    this.baseFov = 60;
-    this.lockOnFovDelta = 0;
-    this.aimFovDelta = -4;
+    this.baseFov = TUNING_DEFAULTS.atmo_cameraFov;
+    this.lockOnFovDelta = TUNING_DEFAULTS.cam_lockOnFovDelta;
+    this.aimFovDelta = TUNING_DEFAULTS.cam_aimFovDelta;
 
     // Lock-on rotation tuning (smooth <-> instant + close-range anti-whip damping)
-    this.lockOnRotateSpeed = 12.5;
-    this.lockOnMaxTurnDeg = 270;
-    this.lockOnCloseDamp = 0.6;
-    this.lockOnCloseRadius = 4.5;
+    this.lockOnRotateSpeed = TUNING_DEFAULTS.cam_lockOnRotateSpeed;
+    this.lockOnMaxTurnDeg = TUNING_DEFAULTS.cam_lockOnMaxTurnDeg;
+    this.lockOnCloseDamp = TUNING_DEFAULTS.cam_lockOnCloseDamp;
+    this.lockOnCloseRadius = TUNING_DEFAULTS.cam_lockOnCloseRadius;
 
     // Live preview stance override used while tuning in Developer Toolbox ('auto' | 'normal' | 'aim' | 'lockon')
     this.previewStance = 'auto';
@@ -51,11 +52,11 @@ export class ShoulderCamera {
     this.titleBlend = 1;
     this.isLockedOn = false;
     this.currentDistance = 4.05;
-    this.currentFov = 60;
-    this.currentPivotHeight = 1.62;
+    this.currentFov = TUNING_DEFAULTS.atmo_cameraFov;
+    this.currentPivotHeight = TUNING_DEFAULTS.cam_normalHeight;
     this.lastLockDistance = null;
     this.bobPhase = 0;
-    this.smoothedPivot = new THREE.Vector3(0, 1.62, 0);
+    this.smoothedPivot = new THREE.Vector3(0, TUNING_DEFAULTS.cam_normalHeight, 0);
     this.initialized = false;
 
     // Subtle hit / boss roar camera shake + directional recoil punch & micro FOV kick

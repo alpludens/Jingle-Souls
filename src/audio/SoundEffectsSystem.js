@@ -3,6 +3,8 @@
 // with anti-repetition round-robin selection, organic pitch/tone/pan micro-variation,
 // analog console saturation, and a tight cold-stone courtyard convolution reverb bus.
 
+import TUNING_DEFAULTS from '../config/tuning.json';
+
 const SANTA_HO_HO_HO_URL = '/audio/santa_ho_ho_ho.webm';
 const SFX_BASE_URL = '/audio/sfx/';
 
@@ -176,10 +178,10 @@ export class SoundEffectsSystem {
     // Fallback noise buffer only for ultra-early frames while samples finish decoding
     this.noiseBuffer = null;
 
-    this.enabled = true;
+    this.enabled = TUNING_DEFAULTS.sfx_enabled;
     this.initialized = false;
-    this.sfxVolume = 0.85;
-    this.roomReverb = 0.32;
+    this.sfxVolume = TUNING_DEFAULTS.sfx_volume;
+    this.roomReverb = TUNING_DEFAULTS.sfx_roomReverb;
 
     // Sample asset pipeline
     this._rawBytes = new Map();

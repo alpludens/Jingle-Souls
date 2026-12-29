@@ -8,6 +8,8 @@
 // - Waves 1-4 completion: a wave ends ONLY when no one except Santa remains (0 alive deers & 0 alive bosses)
 // - Final Wave (Wave 5): GRINCH BOSS arrives (666 HP). Defeating Grinch ends the campaign in victory!
 
+import TUNING_DEFAULTS from '../config/tuning.json';
+
 export const MAX_WAVES = 5;
 
 const BOSS_TITLES = [
@@ -39,8 +41,8 @@ export class WaveDirector {
     this.mode = 'endless'; // 'endless' (5-wave campaign) | 'sandbox'
     this.maxWaves = MAX_WAVES;
     this.bossWaveInterval = MAX_WAVES;
-    this.firstBossDelay = 105; // Kept for legacy toolbox slider compatibility
-    this.bossInterval = 300;
+    this.firstBossDelay = TUNING_DEFAULTS.wave_firstBossDelay; // Kept for legacy toolbox slider compatibility
+    this.bossInterval = TUNING_DEFAULTS.wave_bossInterval;
     this.lastPlayerPos = null;
 
     this.reset();

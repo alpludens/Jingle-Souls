@@ -1,48 +1,12 @@
 import './toolbox.css';
-
-/* @TOOLBOX_DEFAULT_MATH_START */
-const DEFAULT_MATH = {
-  "wave_firstBossDelay": 105,
-  "wave_bossInterval": 300,
-  "wave_godMode": false,
-  "spawner_monsterScale": 1,
-  "spawner_spawnDistance": 12.0,
-  "spawner_monsterMaxHp": 666,
-  "spawner_monsterSpeed": 5.4,
-  "spawner_monsterAiEnabled": true,
-  "atmo_fogDensity": 0.0074,
-  "atmo_snowIntensity": 1.0,
-  "atmo_torchIntensity": 1.0,
-  "atmo_auroraIntensity": 1.0,
-  "atmo_exposure": 1.12,
-  "atmo_cameraFov": 60,
-  "cam_normalHeight": 1.62,
-  "cam_lockOnHeight": 1.62,
-  "cam_aimHeight": 1.52,
-  "cam_lockOnFovDelta": 0,
-  "cam_aimFovDelta": -4,
-  "cam_lockOnRotateSpeed": 12.5,
-  "cam_lockOnMaxTurnDeg": 270,
-  "cam_lockOnCloseDamp": 0.6,
-  "cam_lockOnCloseRadius": 4.5,
-  "music_volume": 0.75,
-  "music_enabled": true,
-  "sfx_volume": 0.85,
-  "sfx_roomReverb": 0.32,
-  "sfx_enabled": true,
-  "logo_variant": "bonfire_blade",
-  "logo_frame": "floating",
-  "logo_size": 148,
-  "logo_glow": 1.0
-};
-/* @TOOLBOX_DEFAULT_MATH_END */
+import TUNING_DEFAULTS from '../config/tuning.json';
 
 const GAME_LOGO_CONCEPTS = [
   {
     id: 'bonfire_blade',
     code: '#1',
     label: 'Bonfire Blade',
-    caption: '#1 · BONFIRE + CURVED BLADE',
+    caption: '#1 · BONFIRE + EĞRİ KILIÇ',
     squareSrc: '/logos/bonfire-blade.png',
     cutoutSrc: '/logos/bonfire-blade-cutout.png'
   },
@@ -50,7 +14,7 @@ const GAME_LOGO_CONCEPTS = [
     id: 'antler_crown',
     code: '#2',
     label: 'Antler Crown',
-    caption: '#2 · ANTLER CROWN + RUNE RING',
+    caption: '#2 · BOYNUZ TAÇ + RÜN HALKASI',
     squareSrc: '/logos/antler-crown.png',
     cutoutSrc: '/logos/antler-crown-cutout.png'
   },
@@ -58,29 +22,86 @@ const GAME_LOGO_CONCEPTS = [
     id: 'dark_bell',
     code: '#4',
     label: 'Dark Bell',
-    caption: '#4 · DARK CRACKED RELIC BELL',
+    caption: '#4 · KARANLIK ÇATLAK ÇAN',
     squareSrc: '/logos/dark-bell.png',
     cutoutSrc: '/logos/dark-bell-cutout.png'
   }
 ];
 
-const STORAGE_FALLBACK_KEY = 'gamejam_dev_toolbox_defaults_v5';
+const OVERRIDE_STORAGE_KEY = 'jingle_souls_tuning_overrides_v1';
+const SOURCE_HASH = JSON.stringify(TUNING_DEFAULTS);
 
-let liveMath = { ...DEFAULT_MATH };
-let savedDefaults = { ...DEFAULT_MATH };
+let savedDefaults = { ...TUNING_DEFAULTS };
+let liveMath = { ...TUNING_DEFAULTS };
+let hasLocalOverrides = false;
 
-try {
-  const raw = localStorage.getItem(STORAGE_FALLBACK_KEY);
-  if (raw) {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      savedDefaults = { ...DEFAULT_MATH, ...parsed };
-      liveMath = { ...savedDefaults };
+// In production / packaged builds (where tuning.json cannot be written directly),
+// apply local overrides ONLY if they belong to the same tuning.json version hash.
+// In Vite dev mode, tuning.json is always the single authoritative source of truth.
+if (!import.meta.env?.DEV) {
+  try {
+    const raw = localStorage.getItem(OVERRIDE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        parsed.sourceHash === SOURCE_HASH &&
+        parsed.overrides &&
+        typeof parsed.overrides === 'object'
+      ) {
+        savedDefaults = { ...TUNING_DEFAULTS, ...parsed.overrides };
+        liveMath = { ...savedDefaults };
+        hasLocalOverrides = Object.keys(parsed.overrides).length > 0;
+      }
     }
+  } catch {
+    // Ignore storage errors
   }
-} catch {
-  // Ignore storage errors
 }
+
+// Crisp 14px minimalist line icons (Lucide-inspired)
+const ICONS = {
+  sliders: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>`,
+  swords: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></svg>`,
+  clock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`,
+  shield: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>`,
+  skull: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 3a8 8 0 0 0-8 8c0 2.9 1.6 5.1 3 6v4h10v-4c1.4-.9 3-3.1 3-6a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.2"/><circle cx="15" cy="11" r="1.2"/></svg>`,
+  plus: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  skip: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
+  rotateCcw: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`,
+  trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14H5V6"/><path d="M8 6V4h8v2"/></svg>`,
+  layers: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>`,
+  maximize: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+  ruler: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M3 17l14-14 4 4-14 14H3v-4z"/><line x1="9" y1="11" x2="11" y2="13"/><line x1="13" y1="7" x2="15" y2="9"/></svg>`,
+  heart: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M12 21s-7-4.5-9-9.2C1.6 8.5 3.6 5 7 5c2 0 3.7 1.1 5 2.8C13.3 6.1 15 5 17 5c3.4 0 5.4 3.5 4 6.8-2 4.7-9 9.2-9 9.2z"/></svg>`,
+  gauge: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M3 17a9 9 0 1 1 18 0"/><line x1="12" y1="17" x2="16.5" y2="11.5"/></svg>`,
+  cpu: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><rect x="6" y="6" width="12" height="12"/><line x1="9" y1="2" x2="9" y2="6"/><line x1="15" y1="2" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="22"/><line x1="15" y1="18" x2="15" y2="22"/><line x1="2" y1="9" x2="6" y2="9"/><line x1="2" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="22" y2="9"/><line x1="18" y1="15" x2="22" y2="15"/></svg>`,
+  camera: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M23 19H1V7h5l2-3h8l2 3h5v12z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+  eye: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`,
+  crosshair: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>`,
+  moveVertical: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><polyline points="8 7 12 3 16 7"/><polyline points="8 17 12 21 16 17"/><line x1="12" y1="3" x2="12" y2="21"/></svg>`,
+  sun: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7.1" y2="7.1"/><line x1="16.9" y1="16.9" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="16.9" y2="7.1"/><line x1="7.1" y1="16.9" x2="4.9" y2="19.1"/></svg>`,
+  flame: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M12 2c3 4 6 7 6 12a6 6 0 1 1-12 0c0-2.8 1.5-5.2 3.2-7.3.4 1.8 1.4 2.8 2.8 2.8 0-2.5-.5-5 0-7.5z"/></svg>`,
+  sparkles: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6z"/></svg>`,
+  cloud: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M6 19h13a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 9.1 9.4 4.2 4.2 0 0 0 6 19z"/></svg>`,
+  snowflake: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>`,
+  music: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+  volume: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5.5a9 9 0 0 1 0 13"/></svg>`,
+  waves: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg>`,
+  play: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  zap: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  footprints: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M7 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>`,
+  globe: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18 13 13 0 0 1 0-18z"/></svg>`,
+  badge: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><polygon points="12 2 15 8 22 9 17 14 18 21 12 18 6 21 7 14 2 9 9 8 12 2"/></svg>`,
+  image: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><rect x="3" y="3" width="18" height="18"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+  save: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M19 21H5V3h11l3 3v15z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
+  copy: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H3V3h12v2"/></svg>`,
+  close: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  fileJson: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M14 2H6v20h12V8l-4-6z"/><polyline points="14 2 14 8 18 8"/></svg>`,
+  compass: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><circle cx="12" cy="12" r="9"/><polygon points="16 8 14 14 8 16 10 10 16 8"/></svg>`,
+  radio: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/><path d="M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>`,
+  box: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"><path d="M21 16V8l-9-5-9 5v8l9 5 9-5z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>`
+};
 
 function setSliderProgress(inputEl) {
   const min = parseFloat(inputEl.min);
@@ -91,12 +112,27 @@ function setSliderProgress(inputEl) {
   inputEl.classList.toggle('slider-at-zero', ratio <= 0.0001);
 }
 
-function buildSliderRow({ id, label, min, max, step, value, format }) {
+function buildSectionHeader(title, icon, rightHtml = '') {
+  return `
+    <div class="dev-toolbox-section-header">
+      <span class="dev-toolbox-section-title">
+        <span class="dev-toolbox-section-icon">${icon}</span>
+        <span>${title}</span>
+      </span>
+      ${rightHtml}
+    </div>
+  `;
+}
+
+function buildSliderRow({ id, label, icon, min, max, step, value, format }) {
   const formatted = format ? format(value) : String(value);
   return `
     <div class="dev-toolbox-row">
       <div class="dev-toolbox-label-group">
-        <label class="dev-toolbox-label" for="${id}">${label}</label>
+        <label class="dev-toolbox-label" for="${id}">
+          ${icon ? `<span class="dev-toolbox-opt-icon">${icon}</span>` : ''}
+          <span>${label}</span>
+        </label>
         <span class="dev-toolbox-value-tag" id="${id}-val">${formatted}</span>
       </div>
       <input
@@ -112,7 +148,21 @@ function buildSliderRow({ id, label, min, max, step, value, format }) {
   `;
 }
 
-function wireSlider(container, { id, key, format, onChange }) {
+function buildCheckboxRow({ id, label, icon, checked }) {
+  return `
+    <div class="dev-toolbox-row dev-toolbox-checkbox-row">
+      <label class="dev-toolbox-checkbox-label" for="${id}">
+        <span class="dev-toolbox-checkbox-left">
+          ${icon ? `<span class="dev-toolbox-opt-icon">${icon}</span>` : ''}
+          <span>${label}</span>
+        </span>
+        <input type="checkbox" id="${id}" ${checked ? 'checked' : ''} />
+      </label>
+    </div>
+  `;
+}
+
+function wireSlider(container, { id, key, format, onChange, onDirtyChange }) {
   const inputEl = container.querySelector(`#${id}`);
   const valEl = container.querySelector(`#${id}-val`);
   if (!inputEl) return null;
@@ -131,6 +181,7 @@ function wireSlider(container, { id, key, format, onChange }) {
     if (valEl) valEl.textContent = format ? format(num) : String(num);
     setSliderProgress(inputEl);
     onChange?.(num);
+    onDirtyChange?.();
   });
 
   return sync;
@@ -139,19 +190,30 @@ function wireSlider(container, { id, key, format, onChange }) {
 function buildDetailFooterHTML() {
   return `
     <div class="dev-toolbox-footer">
-      <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-reset-btn">Reset</button>
-      <button type="button" class="dev-toolbox-btn btn-accent" id="dtb-save-btn">Save</button>
+      <span class="dev-toolbox-footer-meta" id="dtb-footer-meta">
+        ${ICONS.fileJson}
+        <span>src/config/tuning.json</span>
+      </span>
+      <div class="dev-toolbox-footer-actions">
+        <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-reset-btn">
+          ${ICONS.rotateCcw}
+          <span>Sıfırla</span>
+        </button>
+        <button type="button" class="dev-toolbox-btn btn-primary" id="dtb-save-btn">
+          ${ICONS.save}
+          <span>Kaydet</span>
+        </button>
+      </div>
     </div>
   `;
 }
 
 export function initDeveloperToolbox(app) {
   let isOpen = false;
-  let activeModuleId = null;
+  let activeModuleId = 'arena';
   let isAbComparing = false;
   let compareSnapshotB = null;
   let compareKeys = null;
-  let pendingDeleteModuleId = null;
   let toastTimer = null;
   let activeDetailRefresh = null;
 
@@ -341,244 +403,92 @@ export function initDeveloperToolbox(app) {
 
   applyLiveMathToGame(liveMath);
 
+  const CATEGORIES = [
+    { id: 'gameplay', label: 'Oynanış' },
+    { id: 'visuals', label: 'Görsel & Kamera' },
+    { id: 'audio', label: 'Ses' },
+    { id: 'interface', label: 'Arayüz' }
+  ];
+
   const TOOLBOX_MODULES = [
-    /* @TOOLBOX_MODULE_START:game_logo */
+    // ── OYNANIŞ ───────────────────────────────────────────────────────────────
     {
-      id: 'game_logo',
-      title: 'Game Logo Concepts',
-      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>`,
-      keys: ['logo_variant', 'logo_frame', 'logo_size', 'logo_glow'],
-      init(container, api) {
-        container.innerHTML = `
-          <div class="dev-toolbox-body">
-            <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Active Emblem Preview</span>
-                <span class="dev-toolbox-status-pill" id="dtb-logo-code-pill">#1</span>
-              </div>
-              <div class="dev-toolbox-logo-stage">
-                <div class="dev-toolbox-logo-stage-frame" id="dtb-logo-stage-frame">
-                  <img class="dev-toolbox-logo-stage-img" id="dtb-logo-stage-img" src="/logos/bonfire-blade-cutout.png" alt="Logo preview" draggable="false" />
-                </div>
-                <div class="dev-toolbox-logo-stage-caption" id="dtb-logo-stage-caption">#1 · BONFIRE + CURVED BLADE</div>
-              </div>
-            </div>
-
-            <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Select Logo Concept</span>
-              </div>
-              <div class="dev-toolbox-logo-grid">
-                ${GAME_LOGO_CONCEPTS.map(
-                  (c) => `
-                    <button type="button" class="dev-toolbox-logo-card" data-logo-variant="${c.id}">
-                      <img class="dev-toolbox-logo-thumb" src="${c.squareSrc}" alt="${c.label}" draggable="false" />
-                      <span class="dev-toolbox-logo-card-title">${c.label}</span>
-                      <span class="dev-toolbox-logo-card-sub">Concept ${c.code}</span>
-                    </button>
-                  `
-                ).join('')}
-              </div>
-              <button type="button" class="dev-toolbox-btn btn-secondary" data-logo-variant="classic" id="dtb-logo-classic-btn">
-                Fallback: Classic SVG Crest
-              </button>
-            </div>
-
-            <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Menu Presentation</span>
-              </div>
-              <div class="dev-toolbox-action-row">
-                <button type="button" class="dev-toolbox-btn btn-secondary" data-logo-frame="floating">
-                  Floating Cutout
-                </button>
-                <button type="button" class="dev-toolbox-btn btn-secondary" data-logo-frame="medallion">
-                  Gold Medallion
-                </button>
-              </div>
-              ${buildSliderRow({
-                id: 'dtb-logo-size',
-                label: 'Menu Logo Size',
-                min: 80,
-                max: 220,
-                step: 4,
-                value: liveMath.logo_size,
-                format: (v) => `${Math.round(v)}px`
-              })}
-              ${buildSliderRow({
-                id: 'dtb-logo-glow',
-                label: 'Aura Glow',
-                min: 0,
-                max: 1.5,
-                step: 0.05,
-                value: liveMath.logo_glow,
-                format: (v) => `${Math.round(v * 100)}%`
-              })}
-            </div>
-          </div>
-          ${buildDetailFooterHTML()}
-        `;
-
-        const codePill = container.querySelector('#dtb-logo-code-pill');
-        const stageFrame = container.querySelector('#dtb-logo-stage-frame');
-        const stageImg = container.querySelector('#dtb-logo-stage-img');
-        const stageCaption = container.querySelector('#dtb-logo-stage-caption');
-        const variantBtns = Array.from(container.querySelectorAll('[data-logo-variant]'));
-        const frameBtns = Array.from(container.querySelectorAll('[data-logo-frame]'));
-
-        const refreshLogoUI = () => {
-          const variantId = liveMath.logo_variant || 'bonfire_blade';
-          const frameMode = liveMath.logo_frame === 'medallion' ? 'medallion' : 'floating';
-          const concept = getSelectedLogoConcept(variantId);
-
-          if (concept) {
-            if (codePill) codePill.textContent = `CONCEPT ${concept.code}`;
-            if (stageCaption) stageCaption.textContent = concept.caption;
-            if (stageFrame) {
-              stageFrame.style.display = 'flex';
-              stageFrame.classList.toggle('is-medallion', frameMode === 'medallion');
-            }
-            if (stageImg) {
-              stageImg.src = frameMode === 'medallion' ? concept.squareSrc : concept.cutoutSrc;
-            }
-          } else {
-            if (codePill) codePill.textContent = 'CLASSIC';
-            if (stageCaption) stageCaption.textContent = 'ORIGINAL MINIMAL SVG CREST';
-            if (stageFrame) stageFrame.style.display = 'none';
-          }
-
-          for (const btn of variantBtns) {
-            const selected = btn.dataset.logoVariant === variantId;
-            if (btn.classList.contains('dev-toolbox-logo-card')) {
-              btn.classList.toggle('is-selected', selected);
-            } else {
-              btn.classList.toggle('btn-accent', selected);
-              btn.classList.toggle('btn-secondary', !selected);
-            }
-          }
-
-          for (const btn of frameBtns) {
-            const selected = btn.dataset.logoFrame === frameMode;
-            btn.classList.toggle('btn-accent', selected);
-            btn.classList.toggle('btn-secondary', !selected);
-          }
-        };
-
-        for (const btn of variantBtns) {
-          btn.addEventListener('click', () => {
-            const nextVariant = btn.dataset.logoVariant;
-            liveMath.logo_variant = nextVariant;
-            applyLiveMathToGame(liveMath, ['logo_variant']);
-            refreshLogoUI();
-            const concept = getSelectedLogoConcept(nextVariant);
-            api.showToast(concept ? `Logo: ${concept.code} ${concept.label}` : 'Logo: Classic SVG Crest');
-          });
-        }
-
-        for (const btn of frameBtns) {
-          btn.addEventListener('click', () => {
-            liveMath.logo_frame = btn.dataset.logoFrame;
-            applyLiveMathToGame(liveMath, ['logo_frame']);
-            refreshLogoUI();
-            api.showToast(
-              liveMath.logo_frame === 'medallion' ? 'Frame: Gold Medallion' : 'Frame: Floating Cutout'
-            );
-          });
-        }
-
-        const syncSize = wireSlider(container, {
-          id: 'dtb-logo-size',
-          key: 'logo_size',
-          format: (v) => `${Math.round(v)}px`,
-          onChange: () => applyLiveMathToGame(liveMath, ['logo_size'])
-        });
-        const syncGlow = wireSlider(container, {
-          id: 'dtb-logo-glow',
-          key: 'logo_glow',
-          format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['logo_glow'])
-        });
-
-        api.wireDetailFooter(container, this);
-        refreshLogoUI();
-
-        return () => {
-          syncSize?.(liveMath.logo_size);
-          syncGlow?.(liveMath.logo_glow);
-          refreshLogoUI();
-        };
-      }
-    },
-    /* @TOOLBOX_MODULE_END:game_logo */
-    /* @TOOLBOX_MODULE_START:wave_director */
-    {
-      id: 'wave_director',
-      title: 'Wave & Boss Director',
-      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      id: 'arena',
+      category: 'gameplay',
+      title: 'Arena & Dalgalar',
+      subtitle: 'Oyun modu, boss zamanlaması ve hızlı akış kontrolleri',
+      icon: ICONS.swords,
       keys: ['wave_firstBossDelay', 'wave_bossInterval', 'wave_godMode'],
       init(container, api) {
         const isSandbox = app.gameMode === 'sandbox';
+        const fmtSec = (v) =>
+          `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} (${Math.round(v)}sn)`;
+
         container.innerHTML = `
           <div class="dev-toolbox-body">
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Arena Mode</span>
-                <span class="dev-toolbox-status-pill" id="dtb-wd-mode-pill">${isSandbox ? 'TEST ARENA' : '5-WAVE'}</span>
-              </div>
+              ${buildSectionHeader(
+                'Arena Modu',
+                ICONS.compass,
+                `<span class="dev-toolbox-status-pill" id="dtb-wd-mode-pill">${isSandbox ? 'TEST ARENASI' : '5 DALGA'}</span>`
+              )}
               <div class="dev-toolbox-action-row">
                 <button type="button" class="dev-toolbox-btn ${isSandbox ? 'btn-secondary' : 'btn-accent'}" id="dtb-wd-mode-endless">
-                  5-Wave Arena
+                  ${ICONS.swords}
+                  <span>5 Dalga Arenası</span>
                 </button>
                 <button type="button" class="dev-toolbox-btn ${isSandbox ? 'btn-accent' : 'btn-secondary'}" id="dtb-wd-mode-sandbox">
-                  Empty Test Arena
+                  ${ICONS.box}
+                  <span>Boş Test Arenası</span>
                 </button>
               </div>
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">5-Wave Boss Schedule</span>
-              </div>
+              ${buildSectionHeader('Dalga & Boss Zamanlaması', ICONS.clock)}
               ${buildSliderRow({
                 id: 'dtb-wd-first',
-                label: 'First Boss Delay',
+                label: 'İlk Boss Gecikmesi',
+                icon: ICONS.clock,
                 min: 10,
                 max: 300,
                 step: 5,
                 value: liveMath.wave_firstBossDelay,
-                format: (v) => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} (${Math.round(v)}s)`
+                format: fmtSec
               })}
               ${buildSliderRow({
                 id: 'dtb-wd-interval',
-                label: 'Boss Repeat Interval',
+                label: 'Boss Tekrar Aralığı',
+                icon: ICONS.rotateCcw,
                 min: 30,
                 max: 600,
                 step: 15,
                 value: liveMath.wave_bossInterval,
-                format: (v) => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} (${Math.round(v)}s)`
+                format: fmtSec
               })}
-              <div class="dev-toolbox-row dev-toolbox-checkbox-row">
-                <label class="dev-toolbox-checkbox-label">
-                  <input type="checkbox" id="dtb-wd-god" ${liveMath.wave_godMode ? 'checked' : ''} />
-                  <span>God Mode (No HP Loss)</span>
-                </label>
-              </div>
+              ${buildCheckboxRow({
+                id: 'dtb-wd-god',
+                label: 'Ölümsüzlük (God Mode)',
+                icon: ICONS.shield,
+                checked: liveMath.wave_godMode
+              })}
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Live Controls</span>
-              </div>
+              ${buildSectionHeader('Canlı Kontroller', ICONS.zap)}
               <div class="dev-toolbox-action-stack">
                 <button type="button" class="dev-toolbox-btn btn-spawn-hero" id="dtb-wd-trigger-boss">
-                  + Trigger Boss Now
+                  ${ICONS.skull}
+                  <span>Şimdi Boss Çağır</span>
                 </button>
                 <div class="dev-toolbox-action-row">
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-wd-next-wave">
-                    Next Wave
+                    ${ICONS.skip}
+                    <span>Sonraki Dalga</span>
                   </button>
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-wd-restart">
-                    Restart Run
+                    ${ICONS.rotateCcw}
+                    <span>Koşuyu Sıfırla</span>
                   </button>
                 </div>
               </div>
@@ -590,14 +500,16 @@ export function initDeveloperToolbox(app) {
         const syncFirst = wireSlider(container, {
           id: 'dtb-wd-first',
           key: 'wave_firstBossDelay',
-          format: (v) => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} (${Math.round(v)}s)`,
-          onChange: () => applyLiveMathToGame(liveMath, ['wave_firstBossDelay'])
+          format: fmtSec,
+          onChange: () => applyLiveMathToGame(liveMath, ['wave_firstBossDelay']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncInt = wireSlider(container, {
           id: 'dtb-wd-interval',
           key: 'wave_bossInterval',
-          format: (v) => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} (${Math.round(v)}s)`,
-          onChange: () => applyLiveMathToGame(liveMath, ['wave_bossInterval'])
+          format: fmtSec,
+          onChange: () => applyLiveMathToGame(liveMath, ['wave_bossInterval']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
 
         const modePill = container.querySelector('#dtb-wd-mode-pill');
@@ -606,7 +518,7 @@ export function initDeveloperToolbox(app) {
 
         const refreshModeUi = () => {
           const sandbox = app.gameMode === 'sandbox';
-          if (modePill) modePill.textContent = sandbox ? 'TEST ARENA' : '5-WAVE';
+          if (modePill) modePill.textContent = sandbox ? 'TEST ARENASI' : '5 DALGA';
           modeEndlessBtn?.classList.toggle('btn-accent', !sandbox);
           modeEndlessBtn?.classList.toggle('btn-secondary', sandbox);
           modeSandboxBtn?.classList.toggle('btn-accent', sandbox);
@@ -616,35 +528,40 @@ export function initDeveloperToolbox(app) {
         modeEndlessBtn?.addEventListener('click', () => {
           app.startMode?.('endless');
           refreshModeUi();
-          api.showToast('Switched to 5-Wave Arena');
+          api.showToast('5 Dalga Arenasına geçildi');
         });
         modeSandboxBtn?.addEventListener('click', () => {
           app.startMode?.('sandbox');
           refreshModeUi();
-          api.showToast('Switched to Empty Test Arena');
+          api.showToast('Boş Test Arenasına geçildi');
         });
 
         const godBox = container.querySelector('#dtb-wd-god');
         godBox.addEventListener('change', () => {
           liveMath.wave_godMode = godBox.checked;
           applyLiveMathToGame(liveMath, ['wave_godMode']);
+          api.refreshDirtyIndicators();
         });
 
         container.querySelector('#dtb-wd-trigger-boss').addEventListener('click', async () => {
           await app.waveDirector?.triggerBossNow();
-          api.showToast('Boss wave triggered!');
+          api.showToast('Boss dalgası tetiklendi');
         });
         container.querySelector('#dtb-wd-next-wave').addEventListener('click', () => {
           if (app.waveDirector?.isSandbox?.()) {
-            api.showToast('Waves disabled in Empty Test Arena');
+            api.showToast('Boş Test Arenasında dalga akışı kapalı');
             return;
           }
           const advanced = app.waveDirector?.skipToNextWave();
-          api.showToast(advanced ? `Skipped to Wave ${app.waveDirector.wave}/${app.waveDirector.maxWaves}` : 'Already on final Wave 5/5');
+          api.showToast(
+            advanced
+              ? `Dalga ${app.waveDirector.wave}/${app.waveDirector.maxWaves} başlatıldı`
+              : 'Zaten son dalgadasın (5/5)'
+          );
         });
         container.querySelector('#dtb-wd-restart').addEventListener('click', () => {
           app.restartRun?.();
-          api.showToast('Arena run restarted');
+          api.showToast('Arena koşusu sıfırlandı');
         });
 
         api.wireDetailFooter(container, this);
@@ -657,12 +574,12 @@ export function initDeveloperToolbox(app) {
         };
       }
     },
-    /* @TOOLBOX_MODULE_END:wave_director */
-    /* @TOOLBOX_MODULE_START:spawner */
     {
       id: 'spawner',
-      title: 'Spawner',
-      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>`,
+      category: 'gameplay',
+      title: 'Düşman Spawner',
+      subtitle: 'Grinch ve geyik türlerini oluşturma, boss parametreleri',
+      icon: ICONS.layers,
       keys: [
         'spawner_monsterScale',
         'spawner_spawnDistance',
@@ -677,61 +594,64 @@ export function initDeveloperToolbox(app) {
         container.innerHTML = `
           <div class="dev-toolbox-body">
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Entities</span>
-                <span class="dev-toolbox-value-tag" id="dtb-spawner-count">Active: ${count}</span>
-              </div>
+              ${buildSectionHeader(
+                'Varlık Oluştur',
+                ICONS.skull,
+                `<span class="dev-toolbox-value-tag" id="dtb-spawner-count">Aktif Boss: ${count}</span>`
+              )}
 
               <div class="dev-toolbox-status-bar">
-                <span>grinch_boss.glb</span>
-                <span class="dev-toolbox-status-pill" id="dtb-spawner-glb-status">${isReady ? 'GLB READY' : 'LOADING...'}</span>
-              </div>
-
-              <div class="dev-toolbox-status-bar">
-                <span id="dtb-spawner-mode-label">Mode: ${app.gameMode === 'sandbox' ? 'Empty Test Arena' : '5-Wave Arena'}</span>
-                <button type="button" class="dev-toolbox-mini-btn" id="dtb-spawner-mode-toggle">
-                  ${app.gameMode === 'sandbox' ? 'To 5-Wave' : 'Test Arena'}
-                </button>
+                <span class="dev-toolbox-status-left">
+                  ${ICONS.box}
+                  <span>grinch_boss.glb</span>
+                </span>
+                <span class="dev-toolbox-status-pill" id="dtb-spawner-glb-status">${isReady ? 'HAZIR' : 'YÜKLENİYOR'}</span>
               </div>
 
               <div class="dev-toolbox-action-stack">
                 <button type="button" class="dev-toolbox-btn btn-spawn-hero" id="dtb-spawn-green-monster">
-                  + Spawn Grinch (666 HP)
+                  ${ICONS.plus}
+                  <span>Grinch Boss Oluştur (666 HP)</span>
                 </button>
                 <div class="dev-toolbox-action-row">
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-spawn-attack-deer">
-                    + Attack (50)
+                    ${ICONS.plus}
+                    <span>Saldırı Geyiği (50)</span>
                   </button>
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-spawn-snow-deer">
-                    + Snow (30)
+                    ${ICONS.plus}
+                    <span>Kar Geyiği (30)</span>
                   </button>
                 </div>
                 <div class="dev-toolbox-action-row">
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-spawn-reindeer">
-                    + Explosive (60)
+                    ${ICONS.plus}
+                    <span>Patlayıcı Geyik (60)</span>
                   </button>
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-spawn-normal-deer">
-                    + Normal (40)
+                    ${ICONS.plus}
+                    <span>Normal Geyik (40)</span>
                   </button>
                 </div>
                 <div class="dev-toolbox-action-row">
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-clear-monsters">
-                    Clear Bosses
+                    ${ICONS.trash}
+                    <span>Bossları Temizle</span>
                   </button>
                   <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-clear-all">
-                    Clear All
+                    ${ICONS.trash}
+                    <span>Arenayı Temizle</span>
                   </button>
                 </div>
               </div>
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Grinch Tuning</span>
-              </div>
+              ${buildSectionHeader('Grinch Parametreleri', ICONS.sliders)}
               ${buildSliderRow({
                 id: 'dtb-sp-scale',
-                label: 'Monster Scale',
+                label: 'Boss Ölçeği',
+                icon: ICONS.maximize,
                 min: 0.4,
                 max: 2.0,
                 step: 0.05,
@@ -740,7 +660,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-sp-dist',
-                label: 'Spawn Distance',
+                label: 'Doğma Mesafesi',
+                icon: ICONS.ruler,
                 min: 4.0,
                 max: 22.0,
                 step: 0.5,
@@ -749,7 +670,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-sp-hp',
-                label: 'Boss Max HP',
+                label: 'Maksimum Can',
+                icon: ICONS.heart,
                 min: 100,
                 max: 2000,
                 step: 50,
@@ -758,19 +680,20 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-sp-speed',
-                label: 'Move Speed',
+                label: 'Hareket Hızı',
+                icon: ICONS.gauge,
                 min: 0.5,
                 max: 10.0,
                 step: 0.1,
                 value: liveMath.spawner_monsterSpeed,
                 format: (v) => `${v.toFixed(1)} m/s`
               })}
-              <div class="dev-toolbox-row dev-toolbox-checkbox-row">
-                <label class="dev-toolbox-checkbox-label">
-                  <input type="checkbox" id="dtb-sp-ai" ${liveMath.spawner_monsterAiEnabled ? 'checked' : ''} />
-                  <span>Enable Boss AI (Chase &amp; Attack)</span>
-                </label>
-              </div>
+              ${buildCheckboxRow({
+                id: 'dtb-sp-ai',
+                label: 'Boss Yapay Zekası (Takip & Saldırı)',
+                icon: ICONS.cpu,
+                checked: liveMath.spawner_monsterAiEnabled
+              })}
             </div>
           </div>
           ${buildDetailFooterHTML()}
@@ -778,8 +701,6 @@ export function initDeveloperToolbox(app) {
 
         const countEl = container.querySelector('#dtb-spawner-count');
         const statusEl = container.querySelector('#dtb-spawner-glb-status');
-        const modeLabelEl = container.querySelector('#dtb-spawner-mode-label');
-        const modeToggleBtn = container.querySelector('#dtb-spawner-mode-toggle');
         const spawnMonsterBtn = container.querySelector('#dtb-spawn-green-monster');
         const spawnAttackDeerBtn = container.querySelector('#dtb-spawn-attack-deer');
         const spawnSnowDeerBtn = container.querySelector('#dtb-spawn-snow-deer');
@@ -791,38 +712,24 @@ export function initDeveloperToolbox(app) {
 
         const refreshStatus = () => {
           const active = app.monsters?.monsters?.length ?? 0;
-          if (countEl) countEl.textContent = `Active: ${active}`;
+          if (countEl) countEl.textContent = `Aktif Boss: ${active}`;
           if (statusEl) {
             statusEl.textContent = app.monsters?.loadError
-              ? 'LOAD ERROR'
+              ? 'YÜKLEME HATASI'
               : app.monsters?.isLoaded
-                ? 'GLB READY'
-                : 'LOADING...';
-          }
-          const sandbox = app.gameMode === 'sandbox';
-          if (modeLabelEl) {
-            modeLabelEl.textContent = `Mode: ${sandbox ? 'Empty Test Arena' : '5-Wave Arena'}`;
-          }
-          if (modeToggleBtn) {
-            modeToggleBtn.textContent = sandbox ? 'To 5-Wave' : 'Test Arena';
+                ? 'HAZIR'
+                : 'YÜKLENİYOR';
           }
         };
-
-        modeToggleBtn?.addEventListener('click', () => {
-          const next = app.gameMode === 'sandbox' ? 'endless' : 'sandbox';
-          app.startMode?.(next);
-          refreshStatus();
-          api.showToast(next === 'sandbox' ? 'Switched to Empty Test Arena' : 'Switched to 5-Wave Arena');
-        });
 
         spawnMonsterBtn.addEventListener('click', async () => {
           spawnMonsterBtn.disabled = true;
           try {
             const boss = await app.spawnGreenMonster();
             refreshStatus();
-            if (boss) api.showToast(`Spawned Grinch #${boss.id} (${boss.maxHp} HP)`);
+            if (boss) api.showToast(`Grinch #${boss.id} oluşturuldu (${boss.maxHp} HP)`);
           } catch (err) {
-            api.showToast(`Spawn error: ${err?.message || 'GLB load failed'}`);
+            api.showToast(`Hata: ${err?.message || 'GLB yüklenemedi'}`);
           } finally {
             spawnMonsterBtn.disabled = false;
           }
@@ -830,22 +737,19 @@ export function initDeveloperToolbox(app) {
 
         spawnAttackDeerBtn.addEventListener('click', () => {
           app.spawnReindeerAhead?.(liveMath.spawner_spawnDistance, 'attack');
-          api.showToast('Spawned Attack Deer (50 HP)');
+          api.showToast('Saldırı Geyiği oluşturuldu');
         });
-
         spawnSnowDeerBtn.addEventListener('click', () => {
           app.spawnReindeerAhead?.(liveMath.spawner_spawnDistance, 'snow');
-          api.showToast('Spawned Snow Deer (30 HP)');
+          api.showToast('Kar Geyiği oluşturuldu');
         });
-
         spawnNormalDeerBtn.addEventListener('click', () => {
           app.spawnReindeerAhead?.(liveMath.spawner_spawnDistance, 'normal');
-          api.showToast('Spawned Normal Deer (40 HP)');
+          api.showToast('Normal Geyik oluşturuldu');
         });
-
         spawnDeerBtn.addEventListener('click', () => {
           app.spawnReindeerAhead?.(liveMath.spawner_spawnDistance, 'bomber');
-          api.showToast('Spawned Explosive Deer (60 HP)');
+          api.showToast('Patlayıcı Geyik oluşturuldu');
         });
 
         clearBtn.addEventListener('click', () => {
@@ -853,43 +757,48 @@ export function initDeveloperToolbox(app) {
           app.monsters?.clearAll();
           if (prev > 0) app.music?.onRestartRun?.();
           refreshStatus();
-          api.showToast(prev > 0 ? `Cleared ${prev} boss(es)` : 'No active bosses');
+          api.showToast(prev > 0 ? `${prev} boss temizlendi` : 'Aktif boss yok');
         });
 
         clearAllBtn?.addEventListener('click', () => {
           app.clearArenaEntities?.({ silent: true });
           refreshStatus();
-          api.showToast('Cleared all arena entities');
+          api.showToast('Tüm arena varlıkları temizlendi');
         });
 
         const syncScale = wireSlider(container, {
           id: 'dtb-sp-scale',
           key: 'spawner_monsterScale',
           format: (v) => `${v.toFixed(2)}x (~${(v * 3.85).toFixed(1)}m)`,
-          onChange: () => applyLiveMathToGame(liveMath, ['spawner_monsterScale'])
+          onChange: () => applyLiveMathToGame(liveMath, ['spawner_monsterScale']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncDist = wireSlider(container, {
           id: 'dtb-sp-dist',
           key: 'spawner_spawnDistance',
           format: (v) => `${v.toFixed(1)} m`,
-          onChange: () => applyLiveMathToGame(liveMath, ['spawner_spawnDistance'])
+          onChange: () => applyLiveMathToGame(liveMath, ['spawner_spawnDistance']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncHp = wireSlider(container, {
           id: 'dtb-sp-hp',
           key: 'spawner_monsterMaxHp',
           format: (v) => `${Math.round(v)} HP`,
-          onChange: () => applyLiveMathToGame(liveMath, ['spawner_monsterMaxHp'])
+          onChange: () => applyLiveMathToGame(liveMath, ['spawner_monsterMaxHp']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncSpeed = wireSlider(container, {
           id: 'dtb-sp-speed',
           key: 'spawner_monsterSpeed',
           format: (v) => `${v.toFixed(1)} m/s`,
-          onChange: () => applyLiveMathToGame(liveMath, ['spawner_monsterSpeed'])
+          onChange: () => applyLiveMathToGame(liveMath, ['spawner_monsterSpeed']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
 
         aiCheckbox.addEventListener('change', () => {
           liveMath.spawner_monsterAiEnabled = aiCheckbox.checked;
           applyLiveMathToGame(liveMath, ['spawner_monsterAiEnabled']);
+          api.refreshDirtyIndicators();
         });
 
         api.wireDetailFooter(container, this);
@@ -904,12 +813,14 @@ export function initDeveloperToolbox(app) {
         };
       }
     },
-    /* @TOOLBOX_MODULE_END:spawner */
-    /* @TOOLBOX_MODULE_START:camera_lockon */
+
+    // ── GÖRSEL & KAMERA ───────────────────────────────────────────────────────
     {
-      id: 'camera_lockon',
-      title: 'Camera & Lock-On',
-      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+      id: 'camera',
+      category: 'visuals',
+      title: 'Kamera & Kilit',
+      subtitle: 'Omuz yüksekliği, görüş açısı (FOV) ve hedef kilidi takibi',
+      icon: ICONS.camera,
       keys: [
         'cam_normalHeight',
         'cam_lockOnHeight',
@@ -924,63 +835,67 @@ export function initDeveloperToolbox(app) {
       ],
       init(container, api) {
         const formatHeight = (v) => `${Number(v).toFixed(2)} m`;
-        const formatBaseFov = (v) => `${Math.round(v)} deg`;
+        const formatBaseFov = (v) => `${Math.round(v)}°`;
         const formatFovOffset = (v) => {
           const d = Math.round(v);
           const sign = d > 0 ? '+' : '';
           const eff = Math.round(
             Math.max(32, Math.min(110, (liveMath.atmo_cameraFov ?? 60) + d))
           );
-          return `${sign}${d} deg (${eff}°)`;
+          return `${sign}${d}° (${eff}°)`;
         };
         const formatRotateSpeed = (v) => {
-          if (v >= 24.99) return 'INSTANT';
-          if (v <= 4.5) return `${v.toFixed(1)} (Smooth)`;
-          if (v <= 10.0) return `${v.toFixed(1)} (Balanced)`;
-          return `${v.toFixed(1)} (Snappy)`;
+          if (v >= 24.99) return 'ANLIK';
+          if (v <= 4.5) return `${v.toFixed(1)} (Yumuşak)`;
+          if (v <= 10.0) return `${v.toFixed(1)} (Dengeli)`;
+          return `${v.toFixed(1)} (Keskin)`;
         };
-        const formatMaxTurn = (v) => (v >= 719.5 ? 'UNCAP' : `${Math.round(v)} deg/s`);
+        const formatMaxTurn = (v) => (v >= 719.5 ? 'LİMİTSİZ' : `${Math.round(v)}°/sn`);
         const formatPercent = (v) => `${Math.round(v * 100)}%`;
         const formatMeters = (v) => `${Number(v).toFixed(1)} m`;
 
         container.innerHTML = `
           <div class="dev-toolbox-body">
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Stance Preview</span>
-                <span class="dev-toolbox-status-pill" id="dtb-cam-stance-pill">AUTO</span>
-              </div>
+              ${buildSectionHeader(
+                'Duruş Önizleme',
+                ICONS.eye,
+                `<span class="dev-toolbox-status-pill" id="dtb-cam-stance-pill">OTO</span>`
+              )}
               <div class="dev-toolbox-status-bar">
-                <span id="dtb-cam-live-state">ACTIVE: NORMAL</span>
+                <span class="dev-toolbox-status-left" id="dtb-cam-live-state">AKTİF: NORMAL</span>
                 <span class="dev-toolbox-value-tag" id="dtb-cam-live-readout">60° · 1.62m</span>
               </div>
               <div class="dev-toolbox-action-stack">
                 <div class="dev-toolbox-action-row">
                   <button type="button" class="dev-toolbox-btn btn-accent" data-cam-preview="auto">
-                    Auto (Live)
+                    ${ICONS.compass}
+                    <span>Otomatik (Canlı)</span>
                   </button>
                   <button type="button" class="dev-toolbox-btn btn-secondary" data-cam-preview="normal">
-                    Normal
+                    ${ICONS.camera}
+                    <span>Normal</span>
                   </button>
                 </div>
                 <div class="dev-toolbox-action-row">
                   <button type="button" class="dev-toolbox-btn btn-secondary" data-cam-preview="aim">
-                    Aim
+                    ${ICONS.crosshair}
+                    <span>Nişan</span>
                   </button>
                   <button type="button" class="dev-toolbox-btn btn-secondary" data-cam-preview="lockon">
-                    Lock-On
+                    ${ICONS.eye}
+                    <span>Kilitli</span>
                   </button>
                 </div>
               </div>
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Camera Height</span>
-              </div>
+              ${buildSectionHeader('Kamera Yüksekliği', ICONS.moveVertical)}
               ${buildSliderRow({
                 id: 'dtb-cam-normal-h',
-                label: 'Normal Height',
+                label: 'Normal Yükseklik',
+                icon: ICONS.moveVertical,
                 min: 0.8,
                 max: 3.2,
                 step: 0.02,
@@ -989,7 +904,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-lockon-h',
-                label: 'Lock-On Height',
+                label: 'Kilitlenme Yüksekliği',
+                icon: ICONS.crosshair,
                 min: 0.8,
                 max: 3.5,
                 step: 0.02,
@@ -998,7 +914,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-aim-h',
-                label: 'Aim Height',
+                label: 'Nişan Yüksekliği',
+                icon: ICONS.eye,
                 min: 0.8,
                 max: 3.2,
                 step: 0.02,
@@ -1008,12 +925,11 @@ export function initDeveloperToolbox(app) {
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Field of View (FOV)</span>
-              </div>
+              ${buildSectionHeader('Görüş Açısı (FOV)', ICONS.maximize)}
               ${buildSliderRow({
                 id: 'dtb-cam-base-fov',
-                label: 'Normal Base FOV',
+                label: 'Temel FOV',
+                icon: ICONS.camera,
                 min: 45,
                 max: 95,
                 step: 1,
@@ -1022,7 +938,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-lockon-fov',
-                label: 'Lock-On FOV Offset',
+                label: 'Kilitlenme FOV Farkı',
+                icon: ICONS.crosshair,
                 min: -25,
                 max: 25,
                 step: 1,
@@ -1031,7 +948,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-aim-fov',
-                label: 'Aim FOV Offset',
+                label: 'Nişan FOV Farkı',
+                icon: ICONS.eye,
                 min: -25,
                 max: 25,
                 step: 1,
@@ -1041,12 +959,11 @@ export function initDeveloperToolbox(app) {
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Lock-On Rotation</span>
-              </div>
+              ${buildSectionHeader('Kilitlenme Takibi', ICONS.crosshair)}
               ${buildSliderRow({
                 id: 'dtb-cam-lock-speed',
-                label: 'Tracking Speed',
+                label: 'Takip Hızı',
+                icon: ICONS.gauge,
                 min: 1.5,
                 max: 25.0,
                 step: 0.5,
@@ -1055,7 +972,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-lock-maxturn',
-                label: 'Max Turn Rate Cap',
+                label: 'Maks. Dönüş Limiti',
+                icon: ICONS.rotateCcw,
                 min: 60,
                 max: 720,
                 step: 15,
@@ -1064,7 +982,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-lock-closedamp',
-                label: 'Close-Range Softening',
+                label: 'Yakın Mesafe Yumuşatma',
+                icon: ICONS.sliders,
                 min: 0,
                 max: 0.9,
                 step: 0.05,
@@ -1073,7 +992,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-cam-lock-closerad',
-                label: 'Close-Range Distance',
+                label: 'Yakın Mesafe Eşiği',
+                icon: ICONS.ruler,
                 min: 1.5,
                 max: 8.0,
                 step: 0.5,
@@ -1090,11 +1010,18 @@ export function initDeveloperToolbox(app) {
         const liveReadoutEl = container.querySelector('#dtb-cam-live-readout');
         const previewBtns = Array.from(container.querySelectorAll('[data-cam-preview]'));
 
+        const STANCE_TR = {
+          auto: 'OTO',
+          normal: 'NORMAL',
+          aim: 'NİŞAN',
+          lockon: 'KİLİTLİ'
+        };
+
         const refreshCameraStatus = () => {
           const tel = app.shoulderCamera?.getTelemetry?.();
           const preview = tel?.previewStance ?? 'auto';
           if (stancePill) {
-            stancePill.textContent = preview === 'auto' ? 'AUTO' : `PREVIEW: ${preview.toUpperCase()}`;
+            stancePill.textContent = preview === 'auto' ? 'OTO' : `ÖNİZLEME: ${STANCE_TR[preview] || preview}`;
           }
           for (const btn of previewBtns) {
             const selected = btn.dataset.camPreview === preview;
@@ -1113,11 +1040,11 @@ export function initDeveloperToolbox(app) {
 
           const stateName =
             effLocked && effAim
-              ? 'LOCK-ON + AIM'
+              ? 'KİLİTLİ + NİŞAN'
               : effLocked
-                ? 'LOCK-ON'
+                ? 'KİLİTLİ'
                 : effAim
-                  ? 'AIM'
+                  ? 'NİŞAN'
                   : 'NORMAL';
           const effHeight =
             liveMath.cam_normalHeight +
@@ -1136,7 +1063,7 @@ export function initDeveloperToolbox(app) {
           if (liveStateEl) {
             const distTag =
               tel?.lastLockDistance != null ? ` · ${tel.lastLockDistance.toFixed(1)}m` : '';
-            liveStateEl.textContent = `ACTIVE: ${stateName}${distTag}`;
+            liveStateEl.textContent = `AKTİF: ${stateName}${distTag}`;
           }
           if (liveReadoutEl) {
             liveReadoutEl.textContent = `${Math.round(effFov)}° · ${effHeight.toFixed(2)}m`;
@@ -1150,7 +1077,8 @@ export function initDeveloperToolbox(app) {
           onChange: () => {
             applyLiveMathToGame(liveMath, ['cam_normalHeight']);
             refreshCameraStatus();
-          }
+          },
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncLockOnH = wireSlider(container, {
           id: 'dtb-cam-lockon-h',
@@ -1159,7 +1087,8 @@ export function initDeveloperToolbox(app) {
           onChange: () => {
             applyLiveMathToGame(liveMath, ['cam_lockOnHeight']);
             refreshCameraStatus();
-          }
+          },
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncAimH = wireSlider(container, {
           id: 'dtb-cam-aim-h',
@@ -1168,7 +1097,8 @@ export function initDeveloperToolbox(app) {
           onChange: () => {
             applyLiveMathToGame(liveMath, ['cam_aimHeight']);
             refreshCameraStatus();
-          }
+          },
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncLockOnFov = wireSlider(container, {
           id: 'dtb-cam-lockon-fov',
@@ -1177,7 +1107,8 @@ export function initDeveloperToolbox(app) {
           onChange: () => {
             applyLiveMathToGame(liveMath, ['cam_lockOnFovDelta']);
             refreshCameraStatus();
-          }
+          },
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncAimFov = wireSlider(container, {
           id: 'dtb-cam-aim-fov',
@@ -1186,7 +1117,8 @@ export function initDeveloperToolbox(app) {
           onChange: () => {
             applyLiveMathToGame(liveMath, ['cam_aimFovDelta']);
             refreshCameraStatus();
-          }
+          },
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncBaseFov = wireSlider(container, {
           id: 'dtb-cam-base-fov',
@@ -1197,31 +1129,36 @@ export function initDeveloperToolbox(app) {
             syncLockOnFov?.(liveMath.cam_lockOnFovDelta);
             syncAimFov?.(liveMath.cam_aimFovDelta);
             refreshCameraStatus();
-          }
+          },
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncRotateSpeed = wireSlider(container, {
           id: 'dtb-cam-lock-speed',
           key: 'cam_lockOnRotateSpeed',
           format: formatRotateSpeed,
-          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnRotateSpeed'])
+          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnRotateSpeed']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncMaxTurn = wireSlider(container, {
           id: 'dtb-cam-lock-maxturn',
           key: 'cam_lockOnMaxTurnDeg',
           format: formatMaxTurn,
-          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnMaxTurnDeg'])
+          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnMaxTurnDeg']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncCloseDamp = wireSlider(container, {
           id: 'dtb-cam-lock-closedamp',
           key: 'cam_lockOnCloseDamp',
           format: formatPercent,
-          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnCloseDamp'])
+          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnCloseDamp']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncCloseRadius = wireSlider(container, {
           id: 'dtb-cam-lock-closerad',
           key: 'cam_lockOnCloseRadius',
           format: formatMeters,
-          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnCloseRadius'])
+          onChange: () => applyLiveMathToGame(liveMath, ['cam_lockOnCloseRadius']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
 
         for (const btn of previewBtns) {
@@ -1229,7 +1166,7 @@ export function initDeveloperToolbox(app) {
             const stance = btn.dataset.camPreview;
             app.shoulderCamera?.setPreviewStance?.(stance);
             refreshCameraStatus();
-            api.showToast(`Camera preview: ${stance.toUpperCase()}`);
+            api.showToast(`Kamera önizleme: ${STANCE_TR[stance] || stance}`);
           });
         }
 
@@ -1251,12 +1188,12 @@ export function initDeveloperToolbox(app) {
         };
       }
     },
-    /* @TOOLBOX_MODULE_END:camera_lockon */
-    /* @TOOLBOX_MODULE_START:atmosphere */
     {
       id: 'atmosphere',
-      title: 'Atmosphere & Lighting',
-      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>`,
+      category: 'visuals',
+      title: 'Atmosfer & Işık',
+      subtitle: 'Meşale, aurora, sis yoğunluğu, kar yağışı ve pozlama',
+      icon: ICONS.sun,
       keys: [
         'atmo_fogDensity',
         'atmo_snowIntensity',
@@ -1268,12 +1205,11 @@ export function initDeveloperToolbox(app) {
         container.innerHTML = `
           <div class="dev-toolbox-body">
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Arena Lighting</span>
-              </div>
+              ${buildSectionHeader('Arena Işıkları', ICONS.flame)}
               ${buildSliderRow({
                 id: 'dtb-atmo-torch',
-                label: 'Mountain Torch Light',
+                label: 'Dağ Meşalesi Işığı',
+                icon: ICONS.flame,
                 min: 0,
                 max: 2.5,
                 step: 0.05,
@@ -1282,7 +1218,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-atmo-aurora',
-                label: 'Cliff Aurora Light',
+                label: 'Uçurum Aurora Işığı',
+                icon: ICONS.sparkles,
                 min: 0,
                 max: 2.5,
                 step: 0.05,
@@ -1290,13 +1227,13 @@ export function initDeveloperToolbox(app) {
                 format: (v) => `${Math.round(v * 100)}%`
               })}
             </div>
+
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Winter Night Arena</span>
-              </div>
+              ${buildSectionHeader('Kış Gecesi Ortamı', ICONS.snowflake)}
               ${buildSliderRow({
                 id: 'dtb-atmo-fog',
-                label: 'Night Fog Density',
+                label: 'Gece Sisi Yoğunluğu',
+                icon: ICONS.cloud,
                 min: 0.002,
                 max: 0.032,
                 step: 0.001,
@@ -1305,7 +1242,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-atmo-snow',
-                label: 'Snowfall Intensity',
+                label: 'Kar Yağışı Yoğunluğu',
+                icon: ICONS.snowflake,
                 min: 0,
                 max: 2.0,
                 step: 0.1,
@@ -1314,7 +1252,8 @@ export function initDeveloperToolbox(app) {
               })}
               ${buildSliderRow({
                 id: 'dtb-atmo-exp',
-                label: 'Tone Exposure',
+                label: 'Ton Pozlaması (Exposure)',
+                icon: ICONS.sun,
                 min: 0.6,
                 max: 1.8,
                 step: 0.02,
@@ -1330,31 +1269,36 @@ export function initDeveloperToolbox(app) {
           id: 'dtb-atmo-torch',
           key: 'atmo_torchIntensity',
           format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['atmo_torchIntensity'])
+          onChange: () => applyLiveMathToGame(liveMath, ['atmo_torchIntensity']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncAurora = wireSlider(container, {
           id: 'dtb-atmo-aurora',
           key: 'atmo_auroraIntensity',
           format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['atmo_auroraIntensity'])
+          onChange: () => applyLiveMathToGame(liveMath, ['atmo_auroraIntensity']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncFog = wireSlider(container, {
           id: 'dtb-atmo-fog',
           key: 'atmo_fogDensity',
           format: (v) => v.toFixed(3),
-          onChange: () => applyLiveMathToGame(liveMath, ['atmo_fogDensity'])
+          onChange: () => applyLiveMathToGame(liveMath, ['atmo_fogDensity']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncSnow = wireSlider(container, {
           id: 'dtb-atmo-snow',
           key: 'atmo_snowIntensity',
           format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['atmo_snowIntensity'])
+          onChange: () => applyLiveMathToGame(liveMath, ['atmo_snowIntensity']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
         const syncExp = wireSlider(container, {
           id: 'dtb-atmo-exp',
           key: 'atmo_exposure',
           format: (v) => `${v.toFixed(2)}x`,
-          onChange: () => applyLiveMathToGame(liveMath, ['atmo_exposure'])
+          onChange: () => applyLiveMathToGame(liveMath, ['atmo_exposure']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
 
         api.wireDetailFooter(container, this);
@@ -1368,13 +1312,15 @@ export function initDeveloperToolbox(app) {
         };
       }
     },
-    /* @TOOLBOX_MODULE_END:atmosphere */
-    /* @TOOLBOX_MODULE_START:music */
+
+    // ── SES ───────────────────────────────────────────────────────────────────
     {
       id: 'music',
-      title: 'Audio & Sekiro SFX',
-      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
-      keys: ['music_volume', 'music_enabled', 'sfx_volume', 'sfx_roomReverb', 'sfx_enabled'],
+      category: 'audio',
+      title: 'Müzik & Fazlar',
+      subtitle: 'Adaptif Sugar Plum Souls OST, canlı faz geçişi ve stinger’lar',
+      icon: ICONS.music,
+      keys: ['music_volume', 'music_enabled'],
       init(container, api) {
         const PHASE_LABELS = {
           wave: 'DALGA · SUGAR PLUM',
@@ -1382,6 +1328,185 @@ export function initDeveloperToolbox(app) {
           boss2: 'BOSS FAZ 2 · ≤50% HP'
         };
 
+        container.innerHTML = `
+          <div class="dev-toolbox-body">
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader(
+                'Sugar Plum Souls OST',
+                ICONS.music,
+                `<span class="dev-toolbox-value-tag" id="dtb-music-mode-tag">OTO</span>`
+              )}
+
+              <div class="dev-toolbox-status-bar">
+                <span class="dev-toolbox-status-left" id="dtb-music-phase-text">DALGA · SUGAR PLUM</span>
+                <span class="dev-toolbox-status-pill" id="dtb-music-state-pill">HAZIR</span>
+              </div>
+
+              ${buildSliderRow({
+                id: 'dtb-music-vol',
+                label: 'Müzik Ses Seviyesi',
+                icon: ICONS.volume,
+                min: 0,
+                max: 1,
+                step: 0.05,
+                value: liveMath.music_volume,
+                format: (v) => `${Math.round(v * 100)}%`
+              })}
+
+              ${buildCheckboxRow({
+                id: 'dtb-music-enabled',
+                label: 'Boss Müziği Aktif',
+                icon: ICONS.music,
+                checked: liveMath.music_enabled
+              })}
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Canlı Faz Geçişi', ICONS.radio)}
+              <div class="dev-toolbox-action-stack">
+                <div class="dev-toolbox-action-row">
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="auto">
+                    ${ICONS.compass}
+                    <span>Otomatik (Adaptif)</span>
+                  </button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="wave">
+                    ${ICONS.music}
+                    <span>Dalga Müziği</span>
+                  </button>
+                </div>
+                <div class="dev-toolbox-action-row">
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="boss1">
+                    ${ICONS.swords}
+                    <span>Boss Faz 1</span>
+                  </button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="boss2">
+                    ${ICONS.flame}
+                    <span>Boss Faz 2</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Orkestra Stinger’lar', ICONS.zap)}
+              <div class="dev-toolbox-action-stack">
+                <div class="dev-toolbox-action-row">
+                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-stg-enter">
+                    ${ICONS.play}
+                    <span>Boss Giriş</span>
+                  </button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-stg-p2">
+                    ${ICONS.play}
+                    <span>Faz 2 Geçiş</span>
+                  </button>
+                </div>
+                <div class="dev-toolbox-action-row">
+                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-stg-victory">
+                    ${ICONS.play}
+                    <span>Boss Zaferi</span>
+                  </button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-sfx-santa-hohoho">
+                    ${ICONS.play}
+                    <span>Santa Ho Ho Ho</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          ${buildDetailFooterHTML()}
+        `;
+
+        const modeTag = container.querySelector('#dtb-music-mode-tag');
+        const phaseText = container.querySelector('#dtb-music-phase-text');
+        const statePill = container.querySelector('#dtb-music-state-pill');
+        const enabledBox = container.querySelector('#dtb-music-enabled');
+        const phaseBtns = Array.from(container.querySelectorAll('[data-music-phase]'));
+
+        const refreshMusicUI = () => {
+          const snap = app.music?.getSnapshot();
+          if (!snap) return;
+          if (modeTag) {
+            modeTag.textContent = snap.overrideMode === 'auto' ? 'OTO' : 'MANUEL';
+          }
+          if (phaseText) {
+            phaseText.textContent = PHASE_LABELS[snap.activePhase] ?? snap.activePhase;
+          }
+          if (statePill) {
+            statePill.textContent = snap.loopsStarted
+              ? 'CANLI SENKRON'
+              : snap.isLoading
+                ? 'ÇÖZÜMLENİYOR'
+                : 'HAZIR';
+          }
+          for (const btn of phaseBtns) {
+            const isSelected = btn.dataset.musicPhase === snap.overrideMode;
+            btn.classList.toggle('btn-accent', isSelected);
+            btn.classList.toggle('btn-secondary', !isSelected);
+          }
+        };
+
+        const syncVol = wireSlider(container, {
+          id: 'dtb-music-vol',
+          key: 'music_volume',
+          format: (v) => `${Math.round(v * 100)}%`,
+          onChange: () => applyLiveMathToGame(liveMath, ['music_volume']),
+          onDirtyChange: api.refreshDirtyIndicators
+        });
+
+        enabledBox.addEventListener('change', () => {
+          liveMath.music_enabled = enabledBox.checked;
+          applyLiveMathToGame(liveMath, ['music_enabled']);
+          api.refreshDirtyIndicators();
+        });
+
+        for (const btn of phaseBtns) {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.musicPhase;
+            app.music?.setPhaseOverride(mode);
+            refreshMusicUI();
+            api.showToast(`Müzik fazı: ${btn.textContent.trim()}`);
+          });
+        }
+
+        container.querySelector('#dtb-stg-enter').addEventListener('click', () => {
+          app.music?.unlockAndStart();
+          app.music?.playStinger('bossEnter', { duckSec: 1.15, duckLevel: 0.68 });
+          api.showToast('Stinger: Boss Giriş');
+        });
+        container.querySelector('#dtb-stg-p2').addEventListener('click', () => {
+          app.music?.unlockAndStart();
+          app.music?.playStinger('phase2', { duckSec: 0.8, duckLevel: 0.72 });
+          api.showToast('Stinger: Faz 2 Geçiş');
+        });
+        container.querySelector('#dtb-stg-victory').addEventListener('click', () => {
+          app.music?.unlockAndStart();
+          app.music?.playStinger('victory', { duckSec: 3.0, duckLevel: 0.35 });
+          api.showToast('Stinger: Boss Zaferi');
+        });
+        container.querySelector('#dtb-sfx-santa-hohoho').addEventListener('click', () => {
+          app.audio?.unlock();
+          app.audio?.playSantaHoHoHo();
+          api.showToast('Ses: Santa Ho Ho Ho!');
+        });
+
+        api.wireDetailFooter(container, this);
+        refreshMusicUI();
+
+        return () => {
+          syncVol?.(liveMath.music_volume);
+          if (enabledBox) enabledBox.checked = Boolean(liveMath.music_enabled);
+          refreshMusicUI();
+        };
+      }
+    },
+    {
+      id: 'sfx',
+      category: 'audio',
+      title: 'SFX & Ses Paneli',
+      subtitle: 'Organik Foley seviyesi, yankı ayarı ve ses efektleri testi',
+      icon: ICONS.volume,
+      keys: ['sfx_volume', 'sfx_roomReverb', 'sfx_enabled'],
+      init(container, api) {
         let comboPreview = 0;
         let bitePreview = 0;
         let grabToggle = false;
@@ -1394,6 +1519,7 @@ export function initDeveloperToolbox(app) {
           {
             id: 'combat',
             label: 'Kılıç',
+            icon: ICONS.swords,
             items: [
               {
                 id: 'slash',
@@ -1414,11 +1540,11 @@ export function initDeveloperToolbox(app) {
               },
               {
                 id: 'sekiro_parry',
-                label: 'SEKIRO DEFLECT',
+                label: 'Sekiro Deflect',
                 accent: true,
                 run: (a) => {
                   a.playSekiroParry();
-                  return 'Sekiro Steel Deflect!';
+                  return 'Sekiro Çelik Deflect';
                 }
               },
               {
@@ -1426,7 +1552,7 @@ export function initDeveloperToolbox(app) {
                 label: 'Kılıç Darbe',
                 run: (a) => {
                   a.playHit(1.0, { kind: 'sword', comboStep: 2 });
-                  return 'Kılıç Et/Zırh Darbesi';
+                  return 'Kılıç Darbesi';
                 }
               },
               {
@@ -1466,6 +1592,7 @@ export function initDeveloperToolbox(app) {
           {
             id: 'boss',
             label: 'Boss',
+            icon: ICONS.skull,
             items: [
               {
                 id: 'boss_roar',
@@ -1558,6 +1685,7 @@ export function initDeveloperToolbox(app) {
           {
             id: 'move',
             label: 'Hareket',
+            icon: ICONS.footprints,
             items: [
               {
                 id: 'step_snow',
@@ -1629,6 +1757,7 @@ export function initDeveloperToolbox(app) {
           {
             id: 'weapons',
             label: 'Silah',
+            icon: ICONS.zap,
             items: [
               {
                 id: 'sniper_fire',
@@ -1752,7 +1881,8 @@ export function initDeveloperToolbox(app) {
           },
           {
             id: 'world',
-            label: 'Dünya/UI',
+            label: 'Dünya',
+            icon: ICONS.globe,
             items: [
               {
                 id: 'wave_horn',
@@ -1773,7 +1903,7 @@ export function initDeveloperToolbox(app) {
               },
               {
                 id: 'milk_grace',
-                label: 'Süt Site of Grace',
+                label: 'Süt Grace Çanı',
                 run: (a) => {
                   a.playMilkGrace(true);
                   return 'Süt Grace Çanı';
@@ -1828,14 +1958,16 @@ export function initDeveloperToolbox(app) {
         container.innerHTML = `
           <div class="dev-toolbox-body">
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Sekiro CC0 Foley SFX</span>
-                <span class="dev-toolbox-status-pill" id="dtb-sfx-state-pill">LOADING</span>
-              </div>
+              ${buildSectionHeader(
+                'Sekiro Foley SFX',
+                ICONS.volume,
+                `<span class="dev-toolbox-status-pill" id="dtb-sfx-state-pill">YÜKLENİYOR</span>`
+              )}
 
               ${buildSliderRow({
                 id: 'dtb-sfx-vol',
-                label: 'SFX Volume',
+                label: 'SFX Ses Seviyesi',
+                icon: ICONS.volume,
                 min: 0,
                 max: 1.3,
                 step: 0.05,
@@ -1845,7 +1977,8 @@ export function initDeveloperToolbox(app) {
 
               ${buildSliderRow({
                 id: 'dtb-sfx-reverb',
-                label: 'Stone Courtyard Reverb',
+                label: 'Taş Avlu Yankısı (Reverb)',
+                icon: ICONS.waves,
                 min: 0,
                 max: 0.85,
                 step: 0.02,
@@ -1853,19 +1986,20 @@ export function initDeveloperToolbox(app) {
                 format: (v) => `${Math.round(v * 100)}%`
               })}
 
-              <div class="dev-toolbox-row dev-toolbox-checkbox-row">
-                <label class="dev-toolbox-checkbox-label">
-                  <input type="checkbox" id="dtb-sfx-enabled" ${liveMath.sfx_enabled ? 'checked' : ''} />
-                  <span>Enable Organic Foley SFX</span>
-                </label>
-              </div>
+              ${buildCheckboxRow({
+                id: 'dtb-sfx-enabled',
+                label: 'Organik Foley SFX Aktif',
+                icon: ICONS.volume,
+                checked: liveMath.sfx_enabled
+              })}
             </div>
 
             <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">SFX Audition Soundboard</span>
-                <span class="dev-toolbox-value-tag">CLICK TO PLAY</span>
-              </div>
+              ${buildSectionHeader(
+                'SFX Dinleme Paneli',
+                ICONS.waves,
+                `<span class="dev-toolbox-value-tag">TIKLA &amp; ÇAL</span>`
+              )}
               <div class="dev-toolbox-sfx-tabs" id="dtb-sfx-tabs">
                 ${SFX_CATEGORIES.map(
                   (cat) => `
@@ -1873,92 +2007,21 @@ export function initDeveloperToolbox(app) {
                       type="button"
                       class="dev-toolbox-sfx-tab ${cat.id === activeSfxTab ? 'is-active' : ''}"
                       data-sfx-tab="${cat.id}"
-                    >${cat.label}</button>
+                    >
+                      ${cat.icon}
+                      <span>${cat.label}</span>
+                    </button>
                   `
                 ).join('')}
               </div>
               <div class="dev-toolbox-sfx-grid" id="dtb-sfx-grid"></div>
             </div>
-
-            <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Sugar Plum Souls OST</span>
-                <span class="dev-toolbox-value-tag" id="dtb-music-mode-tag">AUTO</span>
-              </div>
-
-              <div class="dev-toolbox-status-bar">
-                <span id="dtb-music-phase-text">DALGA · SUGAR PLUM</span>
-                <span class="dev-toolbox-status-pill" id="dtb-music-state-pill">LOADING</span>
-              </div>
-
-              ${buildSliderRow({
-                id: 'dtb-music-vol',
-                label: 'Music Volume',
-                min: 0,
-                max: 1,
-                step: 0.05,
-                value: liveMath.music_volume,
-                format: (v) => `${Math.round(v * 100)}%`
-              })}
-
-              <div class="dev-toolbox-row dev-toolbox-checkbox-row">
-                <label class="dev-toolbox-checkbox-label">
-                  <input type="checkbox" id="dtb-music-enabled" ${liveMath.music_enabled ? 'checked' : ''} />
-                  <span>Enable Boss Soundtrack</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="dev-toolbox-section">
-              <div class="dev-toolbox-section-header">
-                <span class="dev-toolbox-section-title">Live Phase & Stingers</span>
-              </div>
-              <div class="dev-toolbox-action-stack">
-                <div class="dev-toolbox-action-row">
-                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="auto">
-                    Auto (Adaptive)
-                  </button>
-                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="wave">
-                    Dalga (Wave)
-                  </button>
-                </div>
-                <div class="dev-toolbox-action-row">
-                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="boss1">
-                    Boss Faz 1
-                  </button>
-                  <button type="button" class="dev-toolbox-btn btn-secondary" data-music-phase="boss2">
-                    Boss Faz 2
-                  </button>
-                </div>
-                <div class="dev-toolbox-action-row">
-                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-stg-enter">
-                    Boss Enter
-                  </button>
-                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-stg-p2">
-                    Phase 2 Shift
-                  </button>
-                </div>
-                <div class="dev-toolbox-action-row">
-                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-stg-victory">
-                    Boss Victory
-                  </button>
-                  <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-sfx-santa-hohoho">
-                    Santa Ho Ho Ho
-                  </button>
-                </div>
-              </div>
-            </div>
           </div>
           ${buildDetailFooterHTML()}
         `;
 
-        const modeTag = container.querySelector('#dtb-music-mode-tag');
-        const phaseText = container.querySelector('#dtb-music-phase-text');
-        const statePill = container.querySelector('#dtb-music-state-pill');
         const sfxStatePill = container.querySelector('#dtb-sfx-state-pill');
-        const enabledBox = container.querySelector('#dtb-music-enabled');
         const sfxEnabledBox = container.querySelector('#dtb-sfx-enabled');
-        const phaseBtns = Array.from(container.querySelectorAll('[data-music-phase]'));
         const sfxTabBtns = Array.from(container.querySelectorAll('[data-sfx-tab]'));
         const sfxGrid = container.querySelector('#dtb-sfx-grid');
 
@@ -1966,11 +2029,11 @@ export function initDeveloperToolbox(app) {
           const s = app.audio?.getSnapshot?.();
           if (!s || !sfxStatePill) return;
           if (s.allLoaded) {
-            sfxStatePill.textContent = `${s.loadedCount}/${s.totalCount} READY`;
+            sfxStatePill.textContent = `${s.loadedCount}/${s.totalCount} HAZIR`;
           } else if (s.loadedCount > 0) {
-            sfxStatePill.textContent = `${s.loadedCount}/${s.totalCount} LOAD`;
+            sfxStatePill.textContent = `${s.loadedCount}/${s.totalCount} YÜKLEME`;
           } else {
-            sfxStatePill.textContent = `0/${s.totalCount} IDLE`;
+            sfxStatePill.textContent = `0/${s.totalCount} BEKLEME`;
           }
         };
 
@@ -1987,7 +2050,10 @@ export function initDeveloperToolbox(app) {
                   type="button"
                   class="dev-toolbox-btn ${item.accent ? 'btn-accent' : 'btn-secondary'} dev-toolbox-sfx-btn"
                   data-sfx-item="${item.id}"
-                >${item.label}</button>
+                >
+                  ${ICONS.play}
+                  <span>${item.label}</span>
+                </button>
               `
             )
             .join('');
@@ -2011,182 +2077,277 @@ export function initDeveloperToolbox(app) {
           });
         }
 
-        const refreshMusicUI = () => {
-          refreshSfxPill();
-          const snap = app.music?.getSnapshot();
-          if (!snap) return;
-          if (modeTag) {
-            modeTag.textContent = snap.overrideMode === 'auto' ? 'AUTO' : 'MANUAL';
-          }
-          if (phaseText) {
-            phaseText.textContent = PHASE_LABELS[snap.activePhase] ?? snap.activePhase;
-          }
-          if (statePill) {
-            statePill.textContent = snap.loopsStarted
-              ? 'LIVE SYNC'
-              : snap.isLoading
-                ? 'DECODING...'
-                : 'READY';
-          }
-          for (const btn of phaseBtns) {
-            const isSelected = btn.dataset.musicPhase === snap.overrideMode;
-            btn.classList.toggle('btn-accent', isSelected);
-            btn.classList.toggle('btn-secondary', !isSelected);
-          }
-        };
-
         const syncSfxVol = wireSlider(container, {
           id: 'dtb-sfx-vol',
           key: 'sfx_volume',
           format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['sfx_volume'])
+          onChange: () => applyLiveMathToGame(liveMath, ['sfx_volume']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
 
         const syncSfxReverb = wireSlider(container, {
           id: 'dtb-sfx-reverb',
           key: 'sfx_roomReverb',
           format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['sfx_roomReverb'])
-        });
-
-        const syncVol = wireSlider(container, {
-          id: 'dtb-music-vol',
-          key: 'music_volume',
-          format: (v) => `${Math.round(v * 100)}%`,
-          onChange: () => applyLiveMathToGame(liveMath, ['music_volume'])
+          onChange: () => applyLiveMathToGame(liveMath, ['sfx_roomReverb']),
+          onDirtyChange: api.refreshDirtyIndicators
         });
 
         sfxEnabledBox.addEventListener('change', () => {
           liveMath.sfx_enabled = sfxEnabledBox.checked;
           applyLiveMathToGame(liveMath, ['sfx_enabled']);
-        });
-
-        enabledBox.addEventListener('change', () => {
-          liveMath.music_enabled = enabledBox.checked;
-          applyLiveMathToGame(liveMath, ['music_enabled']);
-        });
-
-        for (const btn of phaseBtns) {
-          btn.addEventListener('click', () => {
-            const mode = btn.dataset.musicPhase;
-            app.music?.setPhaseOverride(mode);
-            refreshMusicUI();
-            api.showToast(`Music phase: ${mode.toUpperCase()}`);
-          });
-        }
-
-        container.querySelector('#dtb-stg-enter').addEventListener('click', () => {
-          app.music?.unlockAndStart();
-          app.music?.playStinger('bossEnter', { duckSec: 1.15, duckLevel: 0.68 });
-          api.showToast('Stinger: Boss Enter');
-        });
-        container.querySelector('#dtb-stg-p2').addEventListener('click', () => {
-          app.music?.unlockAndStart();
-          app.music?.playStinger('phase2', { duckSec: 0.8, duckLevel: 0.72 });
-          api.showToast('Stinger: Phase 2 Shift');
-        });
-        container.querySelector('#dtb-stg-victory').addEventListener('click', () => {
-          app.music?.unlockAndStart();
-          app.music?.playStinger('victory', { duckSec: 3.0, duckLevel: 0.35 });
-          api.showToast('Stinger: Boss Victory');
-        });
-        container.querySelector('#dtb-sfx-santa-hohoho').addEventListener('click', () => {
-          app.audio?.unlock();
-          app.audio?.playSantaHoHoHo();
-          api.showToast('SFX: Santa Ho Ho Ho!');
+          api.refreshDirtyIndicators();
         });
 
         api.wireDetailFooter(container, this);
         renderSfxGrid();
-        refreshMusicUI();
+        refreshSfxPill();
 
         return () => {
           syncSfxVol?.(liveMath.sfx_volume);
           syncSfxReverb?.(liveMath.sfx_roomReverb);
-          syncVol?.(liveMath.music_volume);
           if (sfxEnabledBox) sfxEnabledBox.checked = Boolean(liveMath.sfx_enabled);
-          if (enabledBox) enabledBox.checked = Boolean(liveMath.music_enabled);
-          refreshMusicUI();
+          refreshSfxPill();
+        };
+      }
+    },
+
+    // ── ARAYÜZ ────────────────────────────────────────────────────────────────
+    {
+      id: 'logo',
+      category: 'interface',
+      title: 'Oyun Logosu',
+      subtitle: 'Ana menü amblemi, çerçeve stili, boyut ve parlama ayarı',
+      icon: ICONS.badge,
+      keys: ['logo_variant', 'logo_frame', 'logo_size', 'logo_glow'],
+      init(container, api) {
+        container.innerHTML = `
+          <div class="dev-toolbox-body">
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader(
+                'Aktif Amblem Önizleme',
+                ICONS.image,
+                `<span class="dev-toolbox-status-pill" id="dtb-logo-code-pill">#1</span>`
+              )}
+              <div class="dev-toolbox-logo-stage">
+                <div class="dev-toolbox-logo-stage-frame" id="dtb-logo-stage-frame">
+                  <img class="dev-toolbox-logo-stage-img" id="dtb-logo-stage-img" src="/logos/bonfire-blade-cutout.png" alt="Logo önizleme" draggable="false" />
+                </div>
+                <div class="dev-toolbox-logo-stage-caption" id="dtb-logo-stage-caption">#1 · BONFIRE + EĞRİ KILIÇ</div>
+              </div>
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Logo Konsepti Seç', ICONS.badge)}
+              <div class="dev-toolbox-logo-grid">
+                ${GAME_LOGO_CONCEPTS.map(
+                  (c) => `
+                    <button type="button" class="dev-toolbox-logo-card" data-logo-variant="${c.id}">
+                      <img class="dev-toolbox-logo-thumb" src="${c.squareSrc}" alt="${c.label}" draggable="false" />
+                      <span class="dev-toolbox-logo-card-title">${c.label}</span>
+                      <span class="dev-toolbox-logo-card-sub">Konsept ${c.code}</span>
+                    </button>
+                  `
+                ).join('')}
+              </div>
+              <button type="button" class="dev-toolbox-btn btn-secondary" data-logo-variant="classic" id="dtb-logo-classic-btn">
+                ${ICONS.sparkles}
+                <span>Klasik SVG Arma</span>
+              </button>
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Menü Sunumu', ICONS.sliders)}
+              <div class="dev-toolbox-action-row">
+                <button type="button" class="dev-toolbox-btn btn-secondary" data-logo-frame="floating">
+                  ${ICONS.layers}
+                  <span>Yüzen Kesim</span>
+                </button>
+                <button type="button" class="dev-toolbox-btn btn-secondary" data-logo-frame="medallion">
+                  ${ICONS.badge}
+                  <span>Altın Madalyon</span>
+                </button>
+              </div>
+              ${buildSliderRow({
+                id: 'dtb-logo-size',
+                label: 'Menü Logo Boyutu',
+                icon: ICONS.maximize,
+                min: 80,
+                max: 220,
+                step: 4,
+                value: liveMath.logo_size,
+                format: (v) => `${Math.round(v)}px`
+              })}
+              ${buildSliderRow({
+                id: 'dtb-logo-glow',
+                label: 'Aura Parlaması',
+                icon: ICONS.sparkles,
+                min: 0,
+                max: 1.5,
+                step: 0.05,
+                value: liveMath.logo_glow,
+                format: (v) => `${Math.round(v * 100)}%`
+              })}
+            </div>
+          </div>
+          ${buildDetailFooterHTML()}
+        `;
+
+        const codePill = container.querySelector('#dtb-logo-code-pill');
+        const stageFrame = container.querySelector('#dtb-logo-stage-frame');
+        const stageImg = container.querySelector('#dtb-logo-stage-img');
+        const stageCaption = container.querySelector('#dtb-logo-stage-caption');
+        const variantBtns = Array.from(container.querySelectorAll('[data-logo-variant]'));
+        const frameBtns = Array.from(container.querySelectorAll('[data-logo-frame]'));
+
+        const refreshLogoUI = () => {
+          const variantId = liveMath.logo_variant || 'bonfire_blade';
+          const frameMode = liveMath.logo_frame === 'medallion' ? 'medallion' : 'floating';
+          const concept = getSelectedLogoConcept(variantId);
+
+          if (concept) {
+            if (codePill) codePill.textContent = `KONSEPT ${concept.code}`;
+            if (stageCaption) stageCaption.textContent = concept.caption;
+            if (stageFrame) {
+              stageFrame.style.display = 'flex';
+              stageFrame.classList.toggle('is-medallion', frameMode === 'medallion');
+            }
+            if (stageImg) {
+              stageImg.src = frameMode === 'medallion' ? concept.squareSrc : concept.cutoutSrc;
+            }
+          } else {
+            if (codePill) codePill.textContent = 'KLASİK';
+            if (stageCaption) stageCaption.textContent = 'ORİJİNAL MİNİMAL SVG ARMA';
+            if (stageFrame) stageFrame.style.display = 'none';
+          }
+
+          for (const btn of variantBtns) {
+            const selected = btn.dataset.logoVariant === variantId;
+            if (btn.classList.contains('dev-toolbox-logo-card')) {
+              btn.classList.toggle('is-selected', selected);
+            } else {
+              btn.classList.toggle('btn-accent', selected);
+              btn.classList.toggle('btn-secondary', !selected);
+            }
+          }
+
+          for (const btn of frameBtns) {
+            const selected = btn.dataset.logoFrame === frameMode;
+            btn.classList.toggle('btn-accent', selected);
+            btn.classList.toggle('btn-secondary', !selected);
+          }
+        };
+
+        for (const btn of variantBtns) {
+          btn.addEventListener('click', () => {
+            const nextVariant = btn.dataset.logoVariant;
+            liveMath.logo_variant = nextVariant;
+            applyLiveMathToGame(liveMath, ['logo_variant']);
+            refreshLogoUI();
+            api.refreshDirtyIndicators();
+            const concept = getSelectedLogoConcept(nextVariant);
+            api.showToast(concept ? `Logo: ${concept.code} ${concept.label}` : 'Logo: Klasik SVG Arma');
+          });
+        }
+
+        for (const btn of frameBtns) {
+          btn.addEventListener('click', () => {
+            liveMath.logo_frame = btn.dataset.logoFrame;
+            applyLiveMathToGame(liveMath, ['logo_frame']);
+            refreshLogoUI();
+            api.refreshDirtyIndicators();
+            api.showToast(
+              liveMath.logo_frame === 'medallion' ? 'Çerçeve: Altın Madalyon' : 'Çerçeve: Yüzen Kesim'
+            );
+          });
+        }
+
+        const syncSize = wireSlider(container, {
+          id: 'dtb-logo-size',
+          key: 'logo_size',
+          format: (v) => `${Math.round(v)}px`,
+          onChange: () => applyLiveMathToGame(liveMath, ['logo_size']),
+          onDirtyChange: api.refreshDirtyIndicators
+        });
+        const syncGlow = wireSlider(container, {
+          id: 'dtb-logo-glow',
+          key: 'logo_glow',
+          format: (v) => `${Math.round(v * 100)}%`,
+          onChange: () => applyLiveMathToGame(liveMath, ['logo_glow']),
+          onDirtyChange: api.refreshDirtyIndicators
+        });
+
+        api.wireDetailFooter(container, this);
+        refreshLogoUI();
+
+        return () => {
+          syncSize?.(liveMath.logo_size);
+          syncGlow?.(liveMath.logo_glow);
+          refreshLogoUI();
         };
       }
     }
-    /* @TOOLBOX_MODULE_END:music */
   ];
 
-  // Build single-window canonical DOM
+  // Build Split-Pane Minimalist Light DOM
   const modal = document.createElement('div');
   modal.id = 'dev-toolbox-modal';
   modal.className = 'dev-toolbox-modal';
-  modal.lang = 'en';
-  modal.style.top = '72px';
+  modal.lang = 'tr';
+  modal.style.top = '64px';
   modal.style.right = '24px';
   modal.innerHTML = `
     <div class="dev-toolbox-header" id="dev-toolbox-drag-handle">
       <div class="dev-toolbox-title-group">
-        <button type="button" class="dev-toolbox-back-btn" id="dtb-back-btn" title="Back to Hub" style="display:none;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <span class="dev-toolbox-title" id="dtb-header-title">Developer Toolbox</span>
-        <span class="dev-toolbox-ab-badge" id="dtb-ab-badge" style="display:none;">A · ORIGINAL</span>
+        <span class="dev-toolbox-brand-icon">${ICONS.sliders}</span>
+        <span class="dev-toolbox-title">Geliştirici Araç Kutusu</span>
+        <span class="dev-toolbox-key-badge" title="Aç / Kapat kısayolu">T</span>
+        <span class="dev-toolbox-ab-badge" id="dtb-ab-badge" style="display:none;">A · KAYITLI</span>
       </div>
       <div class="dev-toolbox-header-actions">
-        <button type="button" class="dev-toolbox-icon-btn dev-toolbox-ab-btn" id="dtb-ab-compare-btn" title="Hold (or Alt) to peek original values">A/B</button>
-        <button type="button" class="dev-toolbox-delete-btn" id="dtb-delete-module-btn" title="Delete Module" style="display:none;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        <button type="button" class="dev-toolbox-icon-btn dev-toolbox-ab-btn" id="dtb-ab-compare-btn" title="Kayıtlı değerlerle karşılaştırmak için basılı tut (veya Alt)">A/B</button>
+        <button type="button" class="dev-toolbox-icon-btn" id="dtb-copy-json-btn" title="Mevcut ayarları JSON olarak kopyala">
+          ${ICONS.copy}
+          <span>JSON</span>
         </button>
-        <button type="button" class="dev-toolbox-close-btn" id="dtb-close-btn" title="Close Toolbox">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        <button type="button" class="dev-toolbox-close-btn" id="dtb-close-btn" title="Kapat (T / Esc)">
+          ${ICONS.close}
         </button>
       </div>
     </div>
 
-    <div id="dtb-view-hub" class="dev-toolbox-view">
-      <div class="dev-toolbox-hub-body">
-        <div class="dev-toolbox-hub-list" id="dtb-hub-list"></div>
-      </div>
+    <div class="dev-toolbox-shell">
+      <aside class="dev-toolbox-sidebar" id="dtb-sidebar" aria-label="Araç Kutusu Kategorileri"></aside>
+      <section class="dev-toolbox-pane" id="dtb-pane">
+        <div class="dev-toolbox-pane-header">
+          <div class="dev-toolbox-pane-heading">
+            <span class="dev-toolbox-pane-icon" id="dtb-pane-icon"></span>
+            <div class="dev-toolbox-pane-title-wrap">
+              <div class="dev-toolbox-pane-title" id="dtb-pane-title"></div>
+              <div class="dev-toolbox-pane-subtitle" id="dtb-pane-subtitle"></div>
+            </div>
+          </div>
+        </div>
+        <div id="dtb-pane-content" style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;"></div>
+      </section>
     </div>
-
-    <div id="dtb-view-detail" class="dev-toolbox-view" style="display:none;"></div>
 
     <div class="dev-toolbox-toast" id="dtb-toast" style="opacity:0;"></div>
   `;
 
-  const confirmOverlay = document.createElement('div');
-  confirmOverlay.id = 'dtb-confirm-overlay';
-  confirmOverlay.className = 'dev-toolbox-confirm-overlay';
-  confirmOverlay.innerHTML = `
-    <div class="dev-toolbox-confirm-dialog">
-      <div class="dev-toolbox-confirm-header">
-        <span class="dev-toolbox-confirm-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-        </span>
-        <span class="dev-toolbox-confirm-title">Delete Module</span>
-      </div>
-      <div class="dev-toolbox-confirm-message" id="dtb-confirm-message">Remove this module permanently?</div>
-      <div class="dev-toolbox-confirm-actions">
-        <button type="button" class="dev-toolbox-btn btn-secondary" id="dtb-confirm-cancel">Cancel</button>
-        <button type="button" class="dev-toolbox-btn btn-accent" id="dtb-confirm-ok">Delete</button>
-      </div>
-    </div>
-  `;
-
   document.body.appendChild(modal);
-  document.body.appendChild(confirmOverlay);
 
   const dragHandle = modal.querySelector('#dev-toolbox-drag-handle');
-  const backBtn = modal.querySelector('#dtb-back-btn');
-  const titleEl = modal.querySelector('#dtb-header-title');
   const abBtn = modal.querySelector('#dtb-ab-compare-btn');
   const abBadge = modal.querySelector('#dtb-ab-badge');
-  const deleteBtn = modal.querySelector('#dtb-delete-module-btn');
+  const copyJsonBtn = modal.querySelector('#dtb-copy-json-btn');
   const closeBtn = modal.querySelector('#dtb-close-btn');
-  const hubView = modal.querySelector('#dtb-view-hub');
-  const hubList = modal.querySelector('#dtb-hub-list');
-  const detailView = modal.querySelector('#dtb-view-detail');
+  const sidebarEl = modal.querySelector('#dtb-sidebar');
+  const paneIconEl = modal.querySelector('#dtb-pane-icon');
+  const paneTitleEl = modal.querySelector('#dtb-pane-title');
+  const paneSubtitleEl = modal.querySelector('#dtb-pane-subtitle');
+  const paneContentEl = modal.querySelector('#dtb-pane-content');
   const toastEl = modal.querySelector('#dtb-toast');
-  const confirmMsg = confirmOverlay.querySelector('#dtb-confirm-message');
-  const confirmCancel = confirmOverlay.querySelector('#dtb-confirm-cancel');
-  const confirmOk = confirmOverlay.querySelector('#dtb-confirm-ok');
 
   function showToast(msg) {
     toastEl.textContent = msg;
@@ -2197,12 +2358,55 @@ export function initDeveloperToolbox(app) {
     }, 1800);
   }
 
+  function isModuleDirty(mod) {
+    return mod.keys.some((k) => liveMath[k] !== savedDefaults[k]);
+  }
+
+  function refreshDirtyIndicators() {
+    sidebarEl.querySelectorAll('.dev-toolbox-nav-item').forEach((btn) => {
+      const mod = TOOLBOX_MODULES.find((m) => m.id === btn.dataset.moduleId);
+      if (!mod) return;
+      btn.classList.toggle('is-dirty', isModuleDirty(mod));
+    });
+  }
+
+  function renderSidebar() {
+    sidebarEl.innerHTML = CATEGORIES.map((cat) => {
+      const mods = TOOLBOX_MODULES.filter((m) => m.category === cat.id);
+      if (!mods.length) return '';
+      return `
+        <div class="dev-toolbox-nav-group">
+          <div class="dev-toolbox-nav-group-label">${cat.label}</div>
+          ${mods
+            .map(
+              (mod) => `
+                <button
+                  type="button"
+                  class="dev-toolbox-nav-item ${mod.id === activeModuleId ? 'is-active' : ''} ${isModuleDirty(mod) ? 'is-dirty' : ''}"
+                  data-module-id="${mod.id}"
+                >
+                  <span class="dev-toolbox-nav-item-main">
+                    <span class="dev-toolbox-nav-icon">${mod.icon}</span>
+                    <span class="dev-toolbox-nav-label">${mod.title}</span>
+                  </span>
+                  <span class="dev-toolbox-dirty-dot" title="Kaydedilmemiş değişiklik"></span>
+                </button>
+              `
+            )
+            .join('')}
+        </div>
+      `;
+    }).join('');
+
+    sidebarEl.querySelectorAll('.dev-toolbox-nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => openModule(btn.dataset.moduleId));
+    });
+  }
+
   function startAbCompare() {
     if (!isOpen || isAbComparing) return;
-    const activeMod = activeModuleId
-      ? TOOLBOX_MODULES.find((m) => m.id === activeModuleId)
-      : null;
-    compareKeys = activeMod ? [...activeMod.keys] : Object.keys(DEFAULT_MATH);
+    const activeMod = TOOLBOX_MODULES.find((m) => m.id === activeModuleId);
+    compareKeys = activeMod ? [...activeMod.keys] : Object.keys(TUNING_DEFAULTS);
     isAbComparing = true;
     compareSnapshotB = { ...liveMath };
     for (const k of compareKeys) {
@@ -2234,6 +2438,11 @@ export function initDeveloperToolbox(app) {
   function wireDetailFooter(container, mod) {
     const resetBtn = container.querySelector('#dtb-reset-btn');
     const saveBtn = container.querySelector('#dtb-save-btn');
+    const footerMeta = container.querySelector('#dtb-footer-meta');
+
+    if (footerMeta && !import.meta.env?.DEV) {
+      footerMeta.innerHTML = `${ICONS.fileJson}<span>${hasLocalOverrides ? 'Yerel kayıt aktif' : 'tuning.json (salt okunur)'}</span>`;
+    }
 
     resetBtn?.addEventListener('click', () => {
       stopAbCompare();
@@ -2242,7 +2451,8 @@ export function initDeveloperToolbox(app) {
       }
       applyLiveMathToGame(liveMath, mod.keys);
       activeDetailRefresh?.();
-      showToast(`Reset ${mod.title}`);
+      refreshDirtyIndicators();
+      showToast(`${mod.title} sıfırlandı`);
     });
 
     saveBtn?.addEventListener('click', async () => {
@@ -2250,121 +2460,101 @@ export function initDeveloperToolbox(app) {
       for (const k of mod.keys) {
         savedDefaults[k] = liveMath[k];
       }
-      try {
-        localStorage.setItem(STORAGE_FALLBACK_KEY, JSON.stringify(savedDefaults));
-      } catch {
-        // Ignore storage errors
-      }
 
+      let savedToJson = false;
       try {
         const res = await fetch('/__toolbox/save', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ defaults: savedDefaults })
         });
-        showToast(res.ok ? 'Saved to source' : 'Saved locally');
+        savedToJson = res.ok;
       } catch {
-        showToast('Saved locally');
+        savedToJson = false;
+      }
+
+      if (savedToJson) {
+        // Clear any stale local override since tuning.json now holds the canonical values
+        try {
+          localStorage.removeItem(OVERRIDE_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        hasLocalOverrides = false;
+        refreshDirtyIndicators();
+        showToast('tuning.json dosyasına kaydedildi');
+      } else {
+        // Fallback for production/Electron build where dev server is not running
+        const overrides = {};
+        for (const [k, v] of Object.entries(savedDefaults)) {
+          if (v !== TUNING_DEFAULTS[k]) overrides[k] = v;
+        }
+        try {
+          if (Object.keys(overrides).length > 0) {
+            localStorage.setItem(
+              OVERRIDE_STORAGE_KEY,
+              JSON.stringify({ sourceHash: SOURCE_HASH, overrides })
+            );
+            hasLocalOverrides = true;
+          } else {
+            localStorage.removeItem(OVERRIDE_STORAGE_KEY);
+            hasLocalOverrides = false;
+          }
+        } catch {
+          // Ignore storage errors
+        }
+        refreshDirtyIndicators();
+        showToast('Yerel depolamaya kaydedildi');
       }
     });
   }
 
-  const moduleApi = { showToast, wireDetailFooter };
-
-  function renderHub() {
-    stopAbCompare();
-    app.shoulderCamera?.setPreviewStance?.('auto');
-    activeModuleId = null;
-    activeDetailRefresh = null;
-    titleEl.textContent = 'Developer Toolbox';
-    backBtn.style.display = 'none';
-    deleteBtn.style.display = 'none';
-    hubView.style.display = 'flex';
-    detailView.style.display = 'none';
-    detailView.innerHTML = '';
-
-    if (TOOLBOX_MODULES.length === 0) {
-      hubList.innerHTML = `<div class="dev-toolbox-empty">No modules installed.</div>`;
-      return;
-    }
-
-    hubList.innerHTML = TOOLBOX_MODULES.map(
-      (mod) => `
-        <div class="dev-toolbox-hub-card" data-module-id="${mod.id}">
-          <div class="dev-toolbox-hub-card-left">
-            <div class="dev-toolbox-hub-card-icon">${mod.icon}</div>
-            <div class="dev-toolbox-hub-card-title">${mod.title}</div>
-          </div>
-          <div class="dev-toolbox-hub-card-right">
-            <span class="dev-toolbox-hub-card-arrow">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
-            </span>
-          </div>
-        </div>
-      `
-    ).join('');
-
-    hubList.querySelectorAll('.dev-toolbox-hub-card').forEach((card) => {
-      card.addEventListener('click', () => openModule(card.dataset.moduleId));
-    });
-  }
+  const moduleApi = { showToast, wireDetailFooter, refreshDirtyIndicators };
 
   function openModule(moduleId) {
-    const mod = TOOLBOX_MODULES.find((m) => m.id === moduleId);
+    const resolvedId =
+      moduleId === 'wave_director'
+        ? 'arena'
+        : moduleId === 'camera_lockon'
+          ? 'camera'
+          : moduleId === 'game_logo'
+            ? 'logo'
+            : moduleId;
+    const mod = TOOLBOX_MODULES.find((m) => m.id === resolvedId) || TOOLBOX_MODULES[0];
     if (!mod) return;
+
     stopAbCompare();
-    activeModuleId = mod.id;
-    titleEl.textContent = mod.title;
-    backBtn.style.display = 'inline-flex';
-    deleteBtn.style.display = 'inline-flex';
-    hubView.style.display = 'none';
-    detailView.style.display = 'flex';
-    detailView.innerHTML = '';
-    activeDetailRefresh = mod.init(detailView, moduleApi) || null;
-  }
-
-  function openDeleteConfirm(moduleId) {
-    const mod = TOOLBOX_MODULES.find((m) => m.id === moduleId);
-    if (!mod) return;
-    pendingDeleteModuleId = moduleId;
-    confirmMsg.textContent = `Permanently delete "${mod.title}" from the Developer Toolbox?`;
-    confirmOverlay.style.display = 'flex';
-  }
-
-  function closeDeleteConfirm() {
-    pendingDeleteModuleId = null;
-    confirmOverlay.style.display = 'none';
-  }
-
-  confirmCancel.addEventListener('click', closeDeleteConfirm);
-  confirmOk.addEventListener('click', async () => {
-    const targetId = pendingDeleteModuleId;
-    closeDeleteConfirm();
-    if (!targetId) return;
-
-    const idx = TOOLBOX_MODULES.findIndex((m) => m.id === targetId);
-    if (idx !== -1) TOOLBOX_MODULES.splice(idx, 1);
-
-    try {
-      await fetch('/__toolbox/delete-module', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ moduleId: targetId })
-      });
-    } catch {
-      // Ignore outside dev server
+    if (activeModuleId === 'camera' && mod.id !== 'camera') {
+      app.shoulderCamera?.setPreviewStance?.('auto');
     }
 
-    renderHub();
-    showToast(`Deleted module: ${targetId}`);
-  });
+    activeModuleId = mod.id;
+    paneIconEl.innerHTML = mod.icon;
+    paneTitleEl.textContent = mod.title;
+    paneSubtitleEl.textContent = mod.subtitle;
+
+    sidebarEl.querySelectorAll('.dev-toolbox-nav-item').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.moduleId === mod.id);
+    });
+
+    paneContentEl.innerHTML = '';
+    activeDetailRefresh = mod.init(paneContentEl, moduleApi) || null;
+    refreshDirtyIndicators();
+  }
 
   function openToolbox() {
     if (isOpen) return;
     isOpen = true;
     modal.style.display = 'flex';
-    if (!activeModuleId) renderHub();
-    else activeDetailRefresh?.();
+    if (!sidebarEl.childElementCount) {
+      renderSidebar();
+    }
+    if (!paneContentEl.childElementCount) {
+      openModule(activeModuleId);
+    } else {
+      activeDetailRefresh?.();
+      refreshDirtyIndicators();
+    }
     app.input?.setToolboxOpen(true);
     app.music?.setToolboxOpen(true);
   }
@@ -2372,7 +2562,6 @@ export function initDeveloperToolbox(app) {
   function closeToolbox({ fromEscape = false } = {}) {
     if (!isOpen) return;
     stopAbCompare();
-    closeDeleteConfirm();
     app.shoulderCamera?.setPreviewStance?.('auto');
     isOpen = false;
     modal.style.display = 'none';
@@ -2385,10 +2574,16 @@ export function initDeveloperToolbox(app) {
     else openToolbox();
   }
 
-  backBtn.addEventListener('click', renderHub);
-  closeBtn.addEventListener('click', closeToolbox);
-  deleteBtn.addEventListener('click', () => {
-    if (activeModuleId) openDeleteConfirm(activeModuleId);
+  closeBtn.addEventListener('click', () => closeToolbox());
+
+  copyJsonBtn.addEventListener('click', async () => {
+    const jsonText = JSON.stringify(liveMath, null, 2);
+    try {
+      await navigator.clipboard.writeText(jsonText);
+      showToast('Ayarlar JSON olarak kopyalandı');
+    } catch {
+      showToast('Pano erişimi başarısız');
+    }
   });
 
   abBtn.addEventListener('pointerdown', (e) => {
@@ -2399,6 +2594,7 @@ export function initDeveloperToolbox(app) {
   window.addEventListener('pointercancel', stopAbCompare);
   window.addEventListener('blur', stopAbCompare);
 
+  // Draggable header
   let dragging = false;
   let dragOffsetX = 0;
   let dragOffsetY = 0;
@@ -2432,23 +2628,27 @@ export function initDeveloperToolbox(app) {
     modal.classList.remove('is-dragging');
   });
 
-  const isEditable = (target) => {
+  // Only ignore keyboard shortcuts when typing in text inputs (not range sliders or checkboxes)
+  const isTextEditable = (target) => {
     if (!target) return false;
     const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    if (tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return true;
+    if (tag === 'INPUT') {
+      const type = String(target.type || '').toLowerCase();
+      return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(type);
+    }
+    return false;
   };
 
   window.addEventListener(
     'keydown',
     (e) => {
-      if (isEditable(e.target)) return;
+      if (isTextEditable(e.target)) return;
 
-      const isConsoleKey =
-        e.code === 'Backquote' ||
-        (e.code === 'IntlBackslash' &&
-          (e.key === '"' || e.key === 'é' || e.key === '`' || e.key === '~'));
+      const isToggleKey =
+        e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey;
 
-      if (isConsoleKey) {
+      if (isToggleKey) {
         e.preventDefault();
         e.stopPropagation();
         if (!e.repeat) toggleToolbox();
@@ -2463,10 +2663,7 @@ export function initDeveloperToolbox(app) {
       if (e.code === 'Escape' && isOpen) {
         e.preventDefault();
         e.stopPropagation();
-        if (e.repeat) return;
-        if (confirmOverlay.style.display === 'flex') closeDeleteConfirm();
-        else if (activeModuleId) renderHub();
-        else closeToolbox({ fromEscape: true });
+        if (!e.repeat) closeToolbox({ fromEscape: true });
       }
     },
     true
@@ -2497,15 +2694,16 @@ export function initDeveloperToolbox(app) {
     openModule,
     isOpen: () => isOpen,
     syncMode: () => {
-      if (isOpen && (activeModuleId === 'wave_director' || activeModuleId === 'spawner')) {
+      if (isOpen && activeModuleId === 'arena') {
         activeDetailRefresh?.();
       }
     },
     setGodMode: (enabled) => {
       liveMath.wave_godMode = Boolean(enabled);
-      if (isOpen && activeModuleId === 'wave_director') {
+      if (isOpen && activeModuleId === 'arena') {
         activeDetailRefresh?.();
       }
+      refreshDirtyIndicators();
     },
     syncExternalSettings: (patch = {}) => {
       if (!patch || typeof patch !== 'object') return;
@@ -2516,11 +2714,14 @@ export function initDeveloperToolbox(app) {
           changedKeys.push(k);
         }
       }
-      if (changedKeys.length > 0 && isOpen && activeModuleId) {
-        const activeMod = TOOLBOX_MODULES.find((m) => m.id === activeModuleId);
-        if (activeMod && changedKeys.some((k) => activeMod.keys.includes(k))) {
-          activeDetailRefresh?.();
+      if (changedKeys.length > 0) {
+        if (isOpen && activeModuleId) {
+          const activeMod = TOOLBOX_MODULES.find((m) => m.id === activeModuleId);
+          if (activeMod && changedKeys.some((k) => activeMod.keys.includes(k))) {
+            activeDetailRefresh?.();
+          }
         }
+        refreshDirtyIndicators();
       }
     }
   };

@@ -16,18 +16,19 @@ import { HudController } from './ui/HudController.js';
 import { initDeveloperToolbox } from './ui/developerToolbox.js';
 import { SoundEffectsSystem } from './audio/SoundEffectsSystem.js';
 import { MusicSystem } from './audio/MusicSystem.js';
+import TUNING_DEFAULTS from './config/tuning.json';
 
 const DEFAULT_SETTINGS = {
-  fogDensity: 0.0074,
-  snowIntensity: 1.0,
-  torchIntensity: 1.0,
-  auroraIntensity: 1.0,
+  fogDensity: TUNING_DEFAULTS.atmo_fogDensity,
+  snowIntensity: TUNING_DEFAULTS.atmo_snowIntensity,
+  torchIntensity: TUNING_DEFAULTS.atmo_torchIntensity,
+  auroraIntensity: TUNING_DEFAULTS.atmo_auroraIntensity,
   sensitivity: 1.0,
   showReticle: true,
   showHud: true,
-  audioEnabled: true,
-  musicEnabled: true,
-  musicVolume: 0.75
+  audioEnabled: TUNING_DEFAULTS.sfx_enabled,
+  musicEnabled: TUNING_DEFAULTS.music_enabled,
+  musicVolume: TUNING_DEFAULTS.music_volume
 };
 
 const MODE_LABELS = {
@@ -106,11 +107,11 @@ class JingleSoulsApp {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = TUNING_DEFAULTS.atmo_exposure;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
-      60,
+      TUNING_DEFAULTS.atmo_cameraFov,
       window.innerWidth / window.innerHeight,
       0.1,
       260
