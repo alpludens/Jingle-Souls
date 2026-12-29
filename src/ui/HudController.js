@@ -73,6 +73,7 @@ export class HudController {
     this.gameMode = 'endless'; // 'endless' | 'sandbox'
     this.hasStartedOnce = false;
     this.menuView = 'main'; // 'main' | 'settings' | 'controls'
+    this.activeSettingsTab = 'general'; // 'general' | 'shaders'
     this.selectedMenuIndex = 0;
     this.movedTime = 0;
     this.toastTimer = 0;
@@ -217,6 +218,32 @@ export class HudController {
     this.musicToggle = document.getElementById('toggle-music');
     this.resetDefaultsBtn = document.getElementById('btn-reset-defaults');
 
+    // Settings Tabs & Shader Controls
+    this.settingsTabBtns = Array.from(document.querySelectorAll('[data-settings-tab]'));
+    this.settingsTabPanels = Array.from(document.querySelectorAll('[data-settings-panel]'));
+    this.shaderActiveCountEl = document.getElementById('shader-active-count');
+
+    this.shaderBloomCard = document.getElementById('shader-card-bloom');
+    this.shaderBloomToggle = document.getElementById('toggle-shader-bloom');
+    this.shaderBloomSlider = document.getElementById('slider-shader-bloom');
+    this.shaderBloomVal = document.getElementById('val-shader-bloom');
+
+    this.shaderChromaticCard = document.getElementById('shader-card-chromatic');
+    this.shaderChromaticToggle = document.getElementById('toggle-shader-chromatic');
+    this.shaderChromaticSlider = document.getElementById('slider-shader-chromatic');
+    this.shaderChromaticVal = document.getElementById('val-shader-chromatic');
+
+    this.shaderDitherCard = document.getElementById('shader-card-dither');
+    this.shaderDitherToggle = document.getElementById('toggle-shader-dither');
+    this.shaderDitherSlider = document.getElementById('slider-shader-dither');
+    this.shaderDitherVal = document.getElementById('val-shader-dither');
+
+    // Performance & Quality Controls
+    this.resScaleBtns = Array.from(document.querySelectorAll('[data-res-scale]'));
+    this.resScaleVal = document.getElementById('val-res-scale');
+    this.shadowQualityBtns = Array.from(document.querySelectorAll('[data-shadow-quality]'));
+    this.shadowQualityVal = document.getElementById('val-shadow-quality');
+
     // Game Over Overlay
     this.gameoverEl = document.getElementById('gameover-overlay');
     this.gameoverKickerEl = document.getElementById('gameover-kicker');
@@ -303,6 +330,121 @@ export class HudController {
     this.audioToggle.checked = this.settings.audioEnabled;
     if (this.musicToggle) {
       this.musicToggle.checked = this.settings.musicEnabled ?? true;
+    }
+
+    this.syncShaderControls(this.settings);
+    this.syncGraphicsControls(this.settings);
+  }
+
+  setSettingsTab(tabId, { playSound = false } = {}) {
+    const next = tabId === 'shaders' ? 'shaders' : 'general';
+    const changed = next !== this.activeSettingsTab;
+    this.activeSettingsTab = next;
+
+    for (const btn of this.settingsTabBtns) {
+      const active = btn.dataset.settingsTab === next;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+    for (const panel of this.settingsTabPanels) {
+      const active = panel.dataset.settingsPanel === next;
+      panel.classList.toggle('is-active', active);
+      panel.hidden = !active;
+    }
+
+    if (playSound && changed) {
+      this.callbacks.onMenuHover?.();
+    }
+  }
+
+  syncShaderControls(patch = {}) {
+    if (patch.bloomEnabled !== undefined) this.settings.bloomEnabled = Boolean(patch.bloomEnabled);
+    if (patch.bloomStrength !== undefined) this.settings.bloomStrength = Number(patch.bloomStrength);
+    if (patch.chromaticEnabled !== undefined) {
+      this.settings.chromaticEnabled = Boolean(patch.chromaticEnabled);
+    }
+    if (patch.chromaticStrength !== undefined) {
+      this.settings.chromaticStrength = Number(patch.chromaticStrength);
+    }
+    if (patch.ditherEnabled !== undefined) {
+      this.settings.ditherEnabled = Boolean(patch.ditherEnabled);
+    }
+    if (patch.ditherStrength !== undefined) {
+      this.settings.ditherStrength = Number(patch.ditherStrength);
+    }
+
+    const bloomOn = Boolean(this.settings.bloomEnabled ?? true);
+    const bloomStr = Number.isFinite(this.settings.bloomStrength) ? this.settings.bloomStrength : 0.38;
+    if (this.shaderBloomToggle) this.shaderBloomToggle.checked = bloomOn;
+    if (this.shaderBloomCard) this.shaderBloomCard.classList.toggle('is-enabled', bloomOn);
+    if (this.shaderBloomSlider) {
+      this.shaderBloomSlider.value = String(bloomStr);
+      this.shaderBloomSlider.disabled = !bloomOn;
+    }
+    if (this.shaderBloomVal) this.shaderBloomVal.textContent = `${Math.round(bloomStr * 100)}%`;
+
+    const chromaticOn = Boolean(this.settings.chromaticEnabled ?? false);
+    const chromaticStr = Number.isFinite(this.settings.chromaticStrength)
+      ? this.settings.chromaticStrength
+      : 0.45;
+    if (this.shaderChromaticToggle) this.shaderChromaticToggle.checked = chromaticOn;
+    if (this.shaderChromaticCard) this.shaderChromaticCard.classList.toggle('is-enabled', chromaticOn);
+    if (this.shaderChromaticSlider) {
+      this.shaderChromaticSlider.value = String(chromaticStr);
+      this.shaderChromaticSlider.disabled = !chromaticOn;
+    }
+    if (this.shaderChromaticVal) {
+      this.shaderChromaticVal.textContent = `${Math.round(chromaticStr * 100)}%`;
+    }
+
+    const ditherOn = Boolean(this.settings.ditherEnabled ?? false);
+    const ditherStr = Number.isFinite(this.settings.ditherStrength)
+      ? this.settings.ditherStrength
+      : 0.55;
+    if (this.shaderDitherToggle) this.shaderDitherToggle.checked = ditherOn;
+    if (this.shaderDitherCard) this.shaderDitherCard.classList.toggle('is-enabled', ditherOn);
+    if (this.shaderDitherSlider) {
+      this.shaderDitherSlider.value = String(ditherStr);
+      this.shaderDitherSlider.disabled = !ditherOn;
+    }
+    if (this.shaderDitherVal) this.shaderDitherVal.textContent = `${Math.round(ditherStr * 100)}%`;
+
+    const activeCount = (bloomOn ? 1 : 0) + (chromaticOn ? 1 : 0) + (ditherOn ? 1 : 0);
+    if (this.shaderActiveCountEl) {
+      this.shaderActiveCountEl.textContent = String(activeCount);
+      this.shaderActiveCountEl.classList.toggle('is-zero', activeCount === 0);
+    }
+  }
+
+  syncGraphicsControls(patch = {}) {
+    if (patch.resolutionScale !== undefined) {
+      this.settings.resolutionScale = Number(patch.resolutionScale);
+    }
+    if (patch.shadowQuality !== undefined) {
+      this.settings.shadowQuality = patch.shadowQuality;
+    }
+
+    const scale = Number.isFinite(this.settings.resolutionScale)
+      ? this.settings.resolutionScale
+      : 1.25;
+    if (this.resScaleVal) {
+      this.resScaleVal.textContent = `${scale.toFixed(2).replace(/\.00$/, '.0')}×`;
+    }
+    for (const btn of this.resScaleBtns) {
+      const btnVal = parseFloat(btn.dataset.resScale);
+      btn.classList.toggle('is-active', Math.abs(btnVal - scale) < 0.02);
+    }
+
+    const shadowQ =
+      this.settings.shadowQuality === 'low' || this.settings.shadowQuality === 'high'
+        ? this.settings.shadowQuality
+        : 'medium';
+    const shadowLabels = { low: '512', medium: '1024', high: '2048' };
+    if (this.shadowQualityVal) {
+      this.shadowQualityVal.textContent = shadowLabels[shadowQ];
+    }
+    for (const btn of this.shadowQualityBtns) {
+      btn.classList.toggle('is-active', btn.dataset.shadowQuality === shadowQ);
     }
   }
 
@@ -612,6 +754,68 @@ export class HudController {
       this.settings.musicEnabled = this.musicToggle.checked;
       this.callbacks.onMusicEnabledChange?.(this.settings.musicEnabled);
     });
+
+    for (const btn of this.settingsTabBtns) {
+      btn.addEventListener('click', () => {
+        this.setSettingsTab(btn.dataset.settingsTab, { playSound: true });
+      });
+    }
+
+    this.shaderBloomToggle?.addEventListener('change', () => {
+      const enabled = this.shaderBloomToggle.checked;
+      this.syncShaderControls({ bloomEnabled: enabled });
+      this.callbacks.onShaderChange?.({ bloomEnabled: enabled });
+    });
+
+    this.shaderBloomSlider?.addEventListener('input', () => {
+      const strength = parseFloat(this.shaderBloomSlider.value);
+      this.syncShaderControls({ bloomStrength: strength });
+      this.callbacks.onShaderChange?.({ bloomStrength: strength });
+    });
+
+    this.shaderChromaticToggle?.addEventListener('change', () => {
+      const enabled = this.shaderChromaticToggle.checked;
+      this.syncShaderControls({ chromaticEnabled: enabled });
+      this.callbacks.onShaderChange?.({ chromaticEnabled: enabled });
+    });
+
+    this.shaderChromaticSlider?.addEventListener('input', () => {
+      const strength = parseFloat(this.shaderChromaticSlider.value);
+      this.syncShaderControls({ chromaticStrength: strength });
+      this.callbacks.onShaderChange?.({ chromaticStrength: strength });
+    });
+
+    this.shaderDitherToggle?.addEventListener('change', () => {
+      const enabled = this.shaderDitherToggle.checked;
+      this.syncShaderControls({ ditherEnabled: enabled });
+      this.callbacks.onShaderChange?.({ ditherEnabled: enabled });
+    });
+
+    this.shaderDitherSlider?.addEventListener('input', () => {
+      const strength = parseFloat(this.shaderDitherSlider.value);
+      this.syncShaderControls({ ditherStrength: strength });
+      this.callbacks.onShaderChange?.({ ditherStrength: strength });
+    });
+
+    for (const btn of this.resScaleBtns) {
+      btn.addEventListener('click', () => {
+        const scale = parseFloat(btn.dataset.resScale);
+        if (!Number.isFinite(scale)) return;
+        this.syncGraphicsControls({ resolutionScale: scale });
+        this.callbacks.onMenuHover?.();
+        this.callbacks.onResolutionScaleChange?.(scale);
+      });
+    }
+
+    for (const btn of this.shadowQualityBtns) {
+      btn.addEventListener('click', () => {
+        const quality = btn.dataset.shadowQuality;
+        if (!quality) return;
+        this.syncGraphicsControls({ shadowQuality: quality });
+        this.callbacks.onMenuHover?.();
+        this.callbacks.onShadowQualityChange?.(quality);
+      });
+    }
 
     this.resetDefaultsBtn.addEventListener('click', () => {
       const defaults = this.callbacks.onResetDefaults?.();
@@ -1164,7 +1368,7 @@ export class HudController {
         label: playerState.isAttacking
           ? playerState.attackIsFinisher
             ? 'BİTİRİCİ'
-            : `KOMBO ${playerState.attackComboStep}/4`
+            : `KOMBO ${playerState.attackComboStep}/3`
           : 'KESİŞ',
         ratio: 1,
         state: playerState.isAttacking ? 'active' : 'ready',

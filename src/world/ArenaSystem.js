@@ -1392,7 +1392,7 @@ export class ArenaSystem {
         this.matCharredWood
       );
       shaft.position.y = 0.76;
-      shaft.castShadow = true;
+      shaft.castShadow = false;
       torchPivot.add(shaft);
 
       // Wrought-iron clamping collars along the shaft
@@ -1443,16 +1443,13 @@ export class ArenaSystem {
       this.torchFlameAnchors.push(tmpPos.clone());
     }
 
-    // Build 7 evenly-spaced high-contrast PointLight specs across the ~190 deg mountain arc
-    // (4 wall-sconce cluster lights + 3 carved cave mouth lights = seamless Souls firelight coverage!)
+    // Build 4 balanced high-contrast PointLight specs across the ~190 deg mountain arc
+    // (consolidated from 7 overlapping lights to cut PBR fragment shader light loops while preserving full firelight coverage!)
     const lightDefs = [
-      { angle: -0.94 * Math.PI, height: 3.7, inward: 1.55, color: 0xff7820, intensity: 112, distance: 34, decay: 1.42 },
-      { angle: -0.80 * Math.PI, height: 3.6, inward: 1.45, color: 0xff8c30, intensity: 96, distance: 32, decay: 1.42 },
-      { angle: -0.645 * Math.PI, height: 4.1, inward: 1.65, color: 0xff7820, intensity: 122, distance: 35, decay: 1.40 },
-      { angle: -0.50 * Math.PI, height: 3.8, inward: 1.50, color: 0xff8e34, intensity: 102, distance: 33, decay: 1.42 },
-      { angle: -0.355 * Math.PI, height: 4.0, inward: 1.65, color: 0xff7820, intensity: 122, distance: 35, decay: 1.40 },
-      { angle: -0.20 * Math.PI, height: 3.6, inward: 1.45, color: 0xff8c30, intensity: 96, distance: 32, decay: 1.42 },
-      { angle: -0.06 * Math.PI, height: 3.6, inward: 1.55, color: 0xff7820, intensity: 112, distance: 34, decay: 1.42 }
+      { angle: -0.88 * Math.PI, height: 3.8, inward: 1.55, color: 0xff7c24, intensity: 145, distance: 34, decay: 1.40 },
+      { angle: -0.63 * Math.PI, height: 4.1, inward: 1.65, color: 0xff8228, intensity: 158, distance: 36, decay: 1.40 },
+      { angle: -0.37 * Math.PI, height: 4.1, inward: 1.65, color: 0xff8228, intensity: 158, distance: 36, decay: 1.40 },
+      { angle: -0.12 * Math.PI, height: 3.8, inward: 1.55, color: 0xff7c24, intensity: 145, distance: 34, decay: 1.40 }
     ];
 
     for (let i = 0; i < lightDefs.length; i++) {
@@ -1584,7 +1581,7 @@ export class ArenaSystem {
       const shard = new THREE.Mesh(shardGeo, i % 3 === 0 ? this.matCliffIce : this.matRockDark);
       shard.position.set(b.rx * 0.62, b.ry * 0.25, -b.rz * 0.35);
       shard.rotation.set(0.18, 0.8, -0.22);
-      shard.castShadow = true;
+      shard.castShadow = false;
       shard.receiveShadow = true;
       bGroup.add(shard);
 

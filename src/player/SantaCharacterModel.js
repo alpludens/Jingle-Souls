@@ -5,20 +5,100 @@ function damp(current, target, lambda, dt) {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
 }
 
+function normalizeAngle(angle) {
+  while (angle > Math.PI) angle -= Math.PI * 2;
+  while (angle < -Math.PI) angle += Math.PI * 2;
+  return angle;
+}
+
 function easeOutQuart(t) {
   return 1 - Math.pow(1 - t, 4);
 }
+
+const MAX_NECK_YAW = THREE.MathUtils.degToRad(75);
+const NECK_REAR_HYSTERESIS = THREE.MathUtils.degToRad(155);
 
 const LEG_THIGH_LEN = 0.41;
 const LEG_SHIN_LEN = 0.40;
 const LEG_HIP_DROP = 0.04;
 const LEG_BOOT_SOLE = 0.0745;
 
-// Analytical 2-bone leg IK in the sagittal (Y, Z) plane so both boots plant cleanly on the ground.
-function solveSagittalLegIK(verticalDrop, forwardOffset) {
-  const maxReach = LEG_THIGH_LEN + LEG_SHIN_LEN - 0.004;
-  const minReach = Math.abs(LEG_THIGH_LEN - LEG_SHIN_LEN) + 0.04;
-  const d = THREE.MathUtils.clamp(Math.hypot(verticalDrop, forwardOffset), minReach, maxReach);
+const ARM_UPPER_LEN = 0.27;
+const ARM_FORE_LEN = 0.26;
+const _armToT = new THREE.Vector3();
+const _armDir = new THREE.Vector3();
+const _armBend = new THREE.Vector3();
+const _armElbow = new THREE.Vector3();
+const _armBY = new THREE.Vector3();
+const _armBZ = new THREE.Vector3();
+const _armBX = new THREE.Vector3();
+const _armFore = new THREE.Vector3();
+const _armMat = new THREE.Matrix4();
+
+// Analytical 3D 2-bone arm IK in chestGroup-local space (upper arm -Y, elbow bends toward +Z via negative rotation.x).
+function solveArmIK3D(shoulderPos, targetPos, poleDir, outQuat, foreLen = ARM_FORE_LEN) {
+  _armToT.subVectors(targetPos, shoulderPos);
+  const rawDist = _armToT.length();
+  const maxReach = ARM_UPPER_LEN + foreLen - 0.008;
+  const dist = THREE.MathUtils.clamp(rawDist, 0.08, maxReach);
+  if (rawDist > 1e-5) {
+    _armDir.copy(_armToT).divideScalar(rawDist);
+  } else {
+    _armDir.set(0, -1, 0);
+  }
+
+  const cosInt = THREE.MathUtils.clamp(
+    (ARM_UPPER_LEN * ARM_UPPER_LEN + foreLen * foreLen - dist * dist) /
+      (2 * ARM_UPPER_LEN * foreLen),
+    -1,
+    1
+  );
+  const elbowX = -(Math.PI - Math.acos(cosInt));
+
+  const cosAlpha = THREE.MathUtils.clamp(
+    (ARM_UPPER_LEN * ARM_UPPER_LEN + dist * dist - foreLen * foreLen) /
+      (2 * ARM_UPPER_LEN * dist),
+    -1,
+    1
+  );
+  const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
+
+  _armBend.copy(poleDir).addScaledVector(_armDir, -poleDir.dot(_armDir));
+  if (_armBend.lengthSq() < 1e-6) _armBend.set(0, -1, 0);
+  else _armBend.normalize();
+
+  _armElbow
+    .copy(shoulderPos)
+    .addScaledVector(_armDir, ARM_UPPER_LEN * cosAlpha)
+    .addScaledVector(_armBend, ARM_UPPER_LEN * sinAlpha);
+
+  _armBY.subVectors(shoulderPos, _armElbow).normalize();
+  _armFore.subVectors(targetPos, _armElbow);
+  _armBZ.copy(_armFore).addScaledVector(_armBY, -_armFore.dot(_armBY));
+  if (_armBZ.lengthSq() < 1e-6) _armBZ.set(0, 0, 1);
+  else _armBZ.normalize();
+  _armBX.crossVectors(_armBY, _armBZ).normalize();
+  _armBZ.crossVectors(_armBX, _armBY).normalize();
+
+  _armMat.makeBasis(_armBX, _armBY, _armBZ);
+  outQuat.setFromRotationMatrix(_armMat);
+  return elbowX;
+}
+
+// Analytical 3D 2-bone leg IK for hip (order 'YZX': Ry * Rz * Rx) + knee (Rx).
+// Target ankle position relative to hip socket in pelvis-local space is (dx, -dy, dz).
+function solveLegIK3D(dx, dy, dz, hipY = 0) {
+  const cY = Math.cos(hipY);
+  const sY = Math.sin(hipY);
+  // Undo hipY yaw before solving lateral tilt (Rz) and sagittal bend (Rx)
+  const localDx = dx * cY - dz * sY;
+  const localDz = dx * sY + dz * cY;
+  const safeDy = Math.max(0.08, dy);
+  const hipZ = THREE.MathUtils.clamp(Math.atan2(localDx, safeDy), -0.68, 0.68);
+  const planarDrop = Math.hypot(localDx, safeDy);
+  const maxReach = LEG_THIGH_LEN + LEG_SHIN_LEN - 0.008; // 0.802m -> wide athletic running reach without knee-pop
+  const minReach = Math.abs(LEG_THIGH_LEN - LEG_SHIN_LEN) + 0.06;
+  const d = THREE.MathUtils.clamp(Math.hypot(planarDrop, localDz), minReach, maxReach);
   const cosKnee = THREE.MathUtils.clamp(
     (d * d - LEG_THIGH_LEN * LEG_THIGH_LEN - LEG_SHIN_LEN * LEG_SHIN_LEN) /
       (2 * LEG_THIGH_LEN * LEG_SHIN_LEN),
@@ -26,7 +106,7 @@ function solveSagittalLegIK(verticalDrop, forwardOffset) {
     1
   );
   const kneeX = Math.acos(cosKnee);
-  const alpha = Math.atan2(forwardOffset, verticalDrop);
+  const alpha = Math.atan2(localDz, planarDrop);
   const cosBeta = THREE.MathUtils.clamp(
     (d * d + LEG_THIGH_LEN * LEG_THIGH_LEN - LEG_SHIN_LEN * LEG_SHIN_LEN) /
       (2 * d * LEG_THIGH_LEN),
@@ -35,7 +115,7 @@ function solveSagittalLegIK(verticalDrop, forwardOffset) {
   );
   const beta = Math.acos(cosBeta);
   const hipX = -(alpha + beta);
-  return { hipX, kneeX };
+  return { hipX, hipZ, kneeX };
 }
 
 function createContactShadowTexture() {
@@ -177,14 +257,14 @@ class SantaCapeCloth {
     this.pinCurr = new Float32Array(this.cols * 3);
     this.pinPrev = new Float32Array(this.cols * 3);
 
-    // Local shoulder pin offsets in chestGroup space (sculpted drapery pleats behind shoulders)
+    // Local shoulder pin offsets tucked neatly underneath the white fur shoulder mantle
     this.pinLocal = [];
     for (let c = 0; c < this.cols; c++) {
       const s = (c / (this.cols - 1)) * 2 - 1; // -1 (right) to +1 (left)
-      const pleatZ = Math.cos(c * Math.PI * 0.5) * 0.014;
+      const pleatZ = Math.cos(c * Math.PI * 0.5) * 0.008;
       const x = s * this.topHalfWidth;
-      const y = 0.272 - s * s * 0.022;
-      const z = -0.178 + s * s * 0.052 + pleatZ;
+      const y = 0.244 - s * s * 0.022;
+      const z = -0.156 + s * s * 0.044 + pleatZ;
       this.pinLocal.push(new THREE.Vector3(x, y, z));
     }
 
@@ -223,7 +303,11 @@ class SantaCapeCloth {
           addLink(i, i + this.cols + 1, 0.48); // Shear diag 1
           addLink(i + 1, i + this.cols, 0.48); // Shear diag 2
         }
-        if (r + 2 < this.rows) addLink(i, i + this.cols * 2, 0.46); // Heavy velvet vertical bend
+        if (r + 2 < this.rows) {
+          // Softer vertical bend right below the collar so the top drapes naturally downward instead of sticking out stiffly
+          const bendStiff = r === 0 ? 0.16 : r === 1 ? 0.28 : 0.44;
+          addLink(i, i + this.cols * 2, bendStiff);
+        }
         if (c + 2 < this.cols) addLink(i, i + 2, 0.34); // Heavy velvet horizontal bend
       }
     }
@@ -323,6 +407,7 @@ class SantaCapeCloth {
     this._tmpBack = new THREE.Vector3();
     this._tmpPelvisBack = new THREE.Vector3();
     this._tmpRight = new THREE.Vector3();
+    this._upperBackSpine = new THREE.Vector3();
     this._chestSpine = new THREE.Vector3();
     this._pelvisSpine = new THREE.Vector3();
     this._lowerSpine = new THREE.Vector3();
@@ -469,8 +554,9 @@ class SantaCapeCloth {
     else this._tmpBack.normalize();
     this._tmpRight.set(-this._tmpBack.z, 0, this._tmpBack.x);
 
-    // Spine centerline anchors for smooth body-clearance pushout (never clips red coat or white coat hem!)
-    this._chestSpine.set(0, 0.14, 0.01).applyMatrix4(rig.chestGroup.matrixWorld);
+    // Spine centerline anchors from upper shoulders -> mid-chest -> pelvis -> lower skirt for organic body-hugging clearance
+    this._upperBackSpine.set(0, 0.26, 0.0).applyMatrix4(rig.chestGroup.matrixWorld);
+    this._chestSpine.set(0, 0.10, 0.01).applyMatrix4(rig.chestGroup.matrixWorld);
     this._pelvisSpine.set(0, 0.0, 0.01).applyMatrix4(rig.pelvis.matrixWorld);
     this._lowerSpine.set(0, -0.34, 0.0).applyMatrix4(rig.pelvis.matrixWorld);
 
@@ -527,8 +613,8 @@ class SantaCapeCloth {
 
     const fwdDot = Math.max(0, -(this._aeroVel.x * bx + this._aeroVel.z * bz));
     const sideDot = this._aeroVel.x * rx + this._aeroVel.z * rz;
-    const trailingPush = windBack + fwdDot * 1.85 + dashBlend * 9.5 + slashW * 3.0;
-    const liftBoost = Math.min(fwdDot * 0.45 + dashBlend * 4.4 + airBlend * 3.6, 6.2);
+    const trailingPush = windBack + fwdDot * 1.15 + dashBlend * 6.0 + slashW * 2.4;
+    const liftBoost = Math.min(fwdDot * 0.24 + dashBlend * 2.4 + airBlend * 2.2, 3.4);
     const lateralStream =
       windSide -
       THREE.MathUtils.clamp(sideDot * 0.48, -3.5, 3.5) -
@@ -540,19 +626,25 @@ class SantaCapeCloth {
       // 1. Verlet integration for all free cloth vertices
       for (let r = 1; r < this.rows; r++) {
         const v = r / (this.rows - 1);
-        const aeroW = 0.22 + v * 0.78;
+        // Very gentle aerodynamic push right under the shoulder mantle so top drapes softly down, while lower cape billows heroically
+        const aeroW = Math.pow(v, 1.55);
+        // Upper rows follow shoulder motion more closely so the top of the cape hugs the upper back instead of ripping straight back
+        const rowFollow = THREE.MathUtils.lerp(0.84, followRatio, Math.pow(v, 0.72));
+        const rowCarryX = (this._moveDelta.x * rowFollow) / substeps;
+        const rowCarryY = (this._moveDelta.y * rowFollow) / substeps;
+        const rowCarryZ = (this._moveDelta.z * rowFollow) / substeps;
         // Heavy lined velvet gravity with extra bottom-hem weight for plush fur trim
-        const gravityY = -(25.5 + v * 11.5);
+        const gravityY = -(28.0 + v * 10.5);
 
         for (let c = 0; c < this.cols; c++) {
           const s = (c / (this.cols - 1)) * 2 - 1;
           const idx = (r * this.cols + c) * 3;
-          const x = this.pos[idx] + subCarryX;
-          const y = this.pos[idx + 1] + subCarryY;
-          const z = this.pos[idx + 2] + subCarryZ;
-          const prevX = this.prev[idx] + subCarryX;
-          const prevY = this.prev[idx + 1] + subCarryY;
-          const prevZ = this.prev[idx + 2] + subCarryZ;
+          const x = this.pos[idx] + rowCarryX;
+          const y = this.pos[idx + 1] + rowCarryY;
+          const z = this.pos[idx + 2] + rowCarryZ;
+          const prevX = this.prev[idx] + rowCarryX;
+          const prevY = this.prev[idx + 1] + rowCarryY;
+          const prevZ = this.prev[idx + 2] + rowCarryZ;
 
           let vx = (x - prevX) * damping;
           let vy = (y - prevY) * damping;
@@ -649,29 +741,46 @@ class SantaCapeCloth {
           }
         }
 
-        // Strict Back-Hemisphere Shield + Vertical Anti-Flip + Lateral Cone Bounds
+        // Curved Back-Hemisphere Shield + Shoulder-Drape Anti-Shelf Cap + Lateral Cone Bounds
+        // Smoothly continues from the actual pinned collar line so top rows drape downward over the back with ZERO stiff ledge!
+        const pinMidBack =
+          (this.currCenter.x - this._upperBackSpine.x) * bx +
+          (this.currCenter.z - this._upperBackSpine.z) * bz;
+        const startMinBack = Math.max(0.115, pinMidBack - 0.005);
+
         for (let r = 1; r < this.rows; r++) {
           const v = r / (this.rows - 1);
           let sx;
           let sz;
-          if (v < 0.5) {
-            const tv = v * 2.0;
+          if (v < 0.28) {
+            const tv = v / 0.28;
+            sx = THREE.MathUtils.lerp(this._upperBackSpine.x, this._chestSpine.x, tv);
+            sz = THREE.MathUtils.lerp(this._upperBackSpine.z, this._chestSpine.z, tv);
+          } else if (v < 0.56) {
+            const tv = (v - 0.28) / 0.28;
             sx = THREE.MathUtils.lerp(this._chestSpine.x, this._pelvisSpine.x, tv);
             sz = THREE.MathUtils.lerp(this._chestSpine.z, this._pelvisSpine.z, tv);
           } else {
-            const tv = (v - 0.5) * 2.0;
+            const tv = (v - 0.56) / 0.44;
             sx = THREE.MathUtils.lerp(this._pelvisSpine.x, this._lowerSpine.x, tv);
             sz = THREE.MathUtils.lerp(this._pelvisSpine.z, this._lowerSpine.z, tv);
           }
 
-          // Cleanly clears Santa's red coat, black belt & white coat hem torus (radius ~0.255)
-          const minBack = 0.215 + Math.sin(Math.min(1.0, v * 1.35) * Math.PI * 0.5) * 0.068;
+          // Smoothly widens from actual upper-shoulder pin offset down to the plush coat hem (~0.24m)
+          const waistBulge = THREE.MathUtils.smoothstep(v, 0.12, 0.52);
+          const centerMinBack = THREE.MathUtils.lerp(startMinBack, 0.24, waistBulge);
           const maxSide =
             THREE.MathUtils.lerp(this.topHalfWidth, this.bottomHalfWidth, Math.pow(v, 0.88)) +
             v * 0.30;
-          const maxY = shoulderY - v * 0.14 + 0.015;
+          // Ensure upper rows (r = 1..3) always curve gracefully downward out of the fur mantle before billowing
+          const topDrapeDrop = Math.min(r, 3) * 0.052 + Math.max(0, r - 3) * 0.022;
 
           for (let c = 0; c < this.cols; c++) {
+            const s = (c / (this.cols - 1)) * 2 - 1;
+            const pinY = this.pos[c * 3 + 1];
+            const maxY = pinY - topDrapeDrop;
+            // Account for Santa's rounded back/shoulders so outer cape corners drape naturally instead of jutting backward
+            const minBack = centerMinBack * (1.0 - s * s * 0.28 * (1.0 - waistBulge * 0.45));
             const idx = (r * this.cols + c) * 3;
             let px = this.pos[idx];
             let py = this.pos[idx + 1];
@@ -768,7 +877,63 @@ export class SantaCharacterModel {
     this.landCompression = 0;
     this.breathTime = 0;
     this.bankAngle = 0;
+    this.headYaw = 0;
+    this.headLookSide = 1;
+    this.runLeanPitch = 0;
+    this.runLeanRoll = 0;
     this.wasGrounded = true;
+    this.wasMoving = false;
+
+    // World-space foot-locking & sequential step-to-stance state for zero-slip 2-bone leg IK
+    this.feet = [
+      {
+        side: 1,
+        wasPlanted: true,
+        plantPos: new THREE.Vector3(),
+        liftPos: new THREE.Vector3(),
+        worldPos: new THREE.Vector3(),
+        isStepping: false,
+        stepT: 0,
+        stepDur: 0.24,
+        stepStart: new THREE.Vector3(),
+        stepLift: 0.10,
+        pitch: 0,
+        initialized: false
+      },
+      {
+        side: -1,
+        wasPlanted: true,
+        plantPos: new THREE.Vector3(),
+        liftPos: new THREE.Vector3(),
+        worldPos: new THREE.Vector3(),
+        isStepping: false,
+        stepT: 0,
+        stepDur: 0.24,
+        stepStart: new THREE.Vector3(),
+        stepLift: 0.10,
+        pitch: 0,
+        initialized: false
+      }
+    ];
+    this._prevFootRootPos = new THREE.Vector3();
+    this._footRootInitialized = false;
+    this._invPelvisMat = new THREE.Matrix4();
+    this._tmpFootLocal = new THREE.Vector3();
+    this._tmpFootTarget = new THREE.Vector3();
+
+    // Dedicated forward lunge step state for Mode 1 attacks
+    this.lastAttackStepId = 0;
+    this.attackStepFootIdx = 0;
+    this.attackStepStomped = false;
+    this.attackStepStart = new THREE.Vector3();
+
+    // Samurai lunge-dash leg kinematics & footstep mute state
+    this.wasDashing = false;
+    this.dashPullFootIdx = 0;
+    this.dashStartHipX = [0, 0];
+    this.dashStartKneeX = [0, 0];
+    this.dashStartHipZ = [0, 0];
+    this.dashFootstepMuteTimer = 0;
 
     // Spring-damper state for Santa's bouncy floppy hat tail & pom-pom
     this.hatSpringX = 0;
@@ -790,6 +955,35 @@ export class SantaCharacterModel {
     this._baseSwordQuat = new THREE.Quaternion();
     this._rifleGripVec = new THREE.Vector3();
     this._worldUp = new THREE.Vector3(0, 1, 0);
+
+    // Scratch objects for two-handed upright sword carry & two-handed slash IK
+    this._carryRightTarget = new THREE.Vector3();
+    this._carryLeftTarget = new THREE.Vector3();
+    this._carryRightPole = new THREE.Vector3(-0.72, -0.68, -0.45);
+    this._carryLeftPole = new THREE.Vector3(0.74, -0.58, 0.45);
+    this._slashRightTarget = new THREE.Vector3();
+    this._slashLeftTarget = new THREE.Vector3();
+    this._slashBladeChest = new THREE.Vector3();
+    this._slashGuardChest = new THREE.Vector3();
+    this._slashLeftChest = new THREE.Vector3();
+    this._slashBasisMat = new THREE.Matrix4();
+    this._slashChestQuat = new THREE.Quaternion();
+    this._slashWorldQuat = new THREE.Quaternion();
+    this._carryUpWorld = new THREE.Vector3();
+    this._carryFwdWorld = new THREE.Vector3();
+    this._carryLeftWorld = new THREE.Vector3();
+    this._carryUpChest = new THREE.Vector3();
+    this._carryBasisMat = new THREE.Matrix4();
+    this._carryWorldQuat = new THREE.Quaternion();
+    this._carryLocalQuat = new THREE.Quaternion();
+    this._chestWorldQuat = new THREE.Quaternion();
+    this._invChestWorldQuat = new THREE.Quaternion();
+    this._ikRightQuat = new THREE.Quaternion();
+    this._ikLeftQuat = new THREE.Quaternion();
+    this._baseRightArmQuat = new THREE.Quaternion();
+    this._baseLeftArmQuat = new THREE.Quaternion();
+    this._tmpArmEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+    this._carryGripVec = new THREE.Vector3();
 
     // Classic Santa Material Palette (vivid festive crimson, snow-white fur, warm skin, black leather & gleaming gold)
     this.matSantaCrimson = new THREE.MeshStandardMaterial({
@@ -1348,7 +1542,7 @@ export class SantaCharacterModel {
   _buildLeg(side) {
     const hip = new THREE.Group();
     hip.position.set(side * 0.108, -0.04, 0);
-    hip.rotation.order = 'YXZ';
+    hip.rotation.order = 'YZX';
 
     // Classic crimson Santa trousers (no grey tactical suit or holsters!)
     const thigh = this._mesh(new THREE.CapsuleGeometry(0.078, 0.27, 6, 10), this.matSantaCrimson);
@@ -1401,6 +1595,7 @@ export class SantaCharacterModel {
 
     const ankle = new THREE.Group();
     ankle.position.set(0, -0.40, 0);
+    ankle.rotation.order = 'XZY';
     knee.add(ankle);
 
     const bootLower = this._mesh(new THREE.CylinderGeometry(0.058, 0.060, 0.09, 10), this.matDark);
@@ -1420,10 +1615,11 @@ export class SantaCharacterModel {
   }
 
   _evaluateSlashPose(comboStep, p) {
-    // Mode 1: 3 Light attacks (0.50s each) + 1 Heavy Finisher (0.75s)
-    const isFinisher = comboStep === 4;
-    const windEnd = isFinisher ? 0.26 : 0.20;
-    const strikeEnd = isFinisher ? 0.68 : 0.64;
+    // Mode 1: Two-handed 3-hit combo (2 Light attacks 0.50s + 1 Heavy Overhead Finisher 0.75s)
+    // Whole body (pelvis + spine + chest) whips in the direction of each swing while both hands stay locked on the hilt!
+    const isFinisher = comboStep === 3;
+    const windEnd = isFinisher ? 0.28 : 0.22;
+    const strikeEnd = isFinisher ? 0.70 : 0.65;
 
     let weight = 0;
     let swing = 0;
@@ -1435,161 +1631,177 @@ export class SantaCharacterModel {
       weight = 1.0;
       swing = easeOutQuart((p - windEnd) / (strikeEnd - windEnd));
     } else {
-      weight = 1.0 - THREE.MathUtils.smoothstep(p, strikeEnd + 0.05, 1.0);
+      weight = 1.0 - THREE.MathUtils.smoothstep(p, strikeEnd + 0.04, 1.0);
       swing = 1.0;
     }
 
+    // Quadratic Bezier blend through start -> mid -> end for wide sweeping curved two-handed arcs
+    const qBez = (a, b, c, t) => {
+      const u = 1 - t;
+      return u * u * a + 2 * u * t * b + t * t * c;
+    };
+
     let start;
+    let mid;
     let end;
+    let lungeDrop;
 
     if (comboStep === 1) {
-      // Light 1 (30 dmg, 0.50s): Right-to-left diagonal forward cleave
+      // Hit 1 (30 dmg, 0.50s): Two-handed right-to-left diagonal cleave — body coils right, whips far LEFT!
+      lungeDrop = 0.055;
       start = {
-        spineX: -0.05,
-        spineY: -0.44,
-        rShX: -2.05,
-        rShY: -0.58,
-        rShZ: -0.56,
-        rElbX: -0.34,
-        lShX: -0.52,
-        lShY: -0.32,
-        lShZ: 0.24,
-        lElbX: -0.78,
-        swX: 2.24,
-        swY: -0.25,
-        swZ: -0.18
+        pelvisY: -0.28,
+        spineX: -0.06,
+        spineY: -0.62,
+        hx: -0.18,
+        hy: 0.34,
+        hz: 0.21,
+        bx: -0.46,
+        by: 0.72,
+        bz: -0.52,
+        gx: 0.50,
+        gy: 0.15,
+        gz: 0.85
+      };
+      mid = {
+        pelvisY: 0.06,
+        spineX: 0.18,
+        spineY: 0.16,
+        hx: 0.0,
+        hy: 0.14,
+        hz: 0.36,
+        bx: 0.08,
+        by: 0.12,
+        bz: 0.98,
+        gx: 0.88,
+        gy: -0.42,
+        gz: -0.10
       };
       end = {
-        spineX: 0.22,
-        spineY: 0.56,
-        rShX: -0.74,
-        rShY: 0.78,
-        rShZ: 0.24,
-        rElbX: -0.18,
-        lShX: 0.22,
-        lShY: 0.28,
-        lShZ: 0.34,
-        lElbX: -0.45,
-        swX: 2.46,
-        swY: 0.28,
-        swZ: 0.24
+        pelvisY: 0.38,
+        spineX: 0.30,
+        spineY: 0.86,
+        hx: 0.16,
+        hy: -0.01,
+        hz: 0.25,
+        bx: 0.70,
+        by: -0.40,
+        bz: 0.58,
+        gx: 0.55,
+        gy: -0.55,
+        gz: -0.62
       };
     } else if (comboStep === 2) {
-      // Light 2 (30 dmg, 0.50s): Left-to-right rising diagonal slash
+      // Hit 2 (30 dmg, 0.50s): Two-handed left-to-right rising cleave — whips body far RIGHT!
+      lungeDrop = 0.055;
       start = {
-        spineX: 0.18,
-        spineY: 0.52,
-        rShX: -0.72,
-        rShY: 0.82,
-        rShZ: 0.28,
-        rElbX: -0.28,
-        lShX: 0.18,
-        lShY: 0.25,
-        lShZ: 0.30,
-        lElbX: -0.55,
-        swX: 2.45,
-        swY: 0.32,
-        swZ: 0.26
+        pelvisY: 0.36,
+        spineX: 0.24,
+        spineY: 0.78,
+        hx: 0.16,
+        hy: -0.01,
+        hz: 0.25,
+        bx: 0.70,
+        by: -0.40,
+        bz: 0.58,
+        gx: -0.55,
+        gy: 0.48,
+        gz: 0.68
+      };
+      mid = {
+        pelvisY: -0.04,
+        spineX: 0.12,
+        spineY: -0.08,
+        hx: 0.0,
+        hy: 0.17,
+        hz: 0.36,
+        bx: -0.08,
+        by: 0.22,
+        bz: 0.97,
+        gx: -0.86,
+        gy: 0.45,
+        gz: -0.15
       };
       end = {
-        spineX: -0.06,
-        spineY: -0.56,
-        rShX: -1.96,
-        rShY: -0.68,
-        rShZ: -0.64,
-        rElbX: -0.18,
-        lShX: -0.48,
-        lShY: -0.38,
-        lShZ: 0.36,
-        lElbX: -0.68,
-        swX: 2.18,
-        swY: -0.32,
-        swZ: -0.28
-      };
-    } else if (comboStep === 3) {
-      // Light 3 (30 dmg, 0.50s): Fast horizontal wide sweep across front
-      start = {
-        spineX: 0.08,
-        spineY: -0.58,
-        rShX: -1.42,
-        rShY: -0.76,
-        rShZ: -0.78,
-        rElbX: -0.22,
-        lShX: -0.38,
-        lShY: -0.28,
-        lShZ: 0.35,
-        lElbX: -0.62,
-        swX: 2.38,
-        swY: -0.36,
-        swZ: -0.32
-      };
-      end = {
-        spineX: 0.14,
-        spineY: 0.68,
-        rShX: -1.26,
-        rShY: 0.96,
-        rShZ: 0.42,
-        rElbX: -0.14,
-        lShX: 0.34,
-        lShY: 0.36,
-        lShZ: 0.38,
-        lElbX: -0.42,
-        swX: 2.48,
-        swY: 0.38,
-        swZ: 0.36
+        pelvisY: -0.40,
+        spineX: -0.04,
+        spineY: -0.84,
+        hx: -0.16,
+        hy: 0.35,
+        hz: 0.21,
+        bx: -0.58,
+        by: 0.66,
+        bz: 0.48,
+        gx: -0.48,
+        gy: 0.35,
+        gz: -0.80
       };
     } else {
-      // Hit 4 Finisher (45 dmg, 0.75s): Heavy dramatic overhead-to-forward slamming cleave
+      // Hit 3 Finisher (45 dmg, 0.75s): Dramatic two-handed overhead raise -> crushing forward-down slam!
+      lungeDrop = 0.10;
       start = {
-        spineX: -0.28,
-        spineY: -0.30,
-        rShX: -2.72,
-        rShY: -0.14,
-        rShZ: -0.22,
-        rElbX: -0.44,
-        lShX: -1.35,
-        lShY: -0.38,
-        lShZ: 0.18,
-        lElbX: -0.88,
-        swX: 2.32,
-        swY: 0.0,
-        swZ: 0.06
+        pelvisY: -0.22,
+        spineX: -0.34,
+        spineY: -0.38,
+        hx: -0.02,
+        hy: 0.47,
+        hz: 0.18,
+        bx: -0.08,
+        by: 0.64,
+        bz: -0.76,
+        gx: 0.0,
+        gy: 0.76,
+        gz: 0.65
+      };
+      mid = {
+        pelvisY: 0.08,
+        spineX: 0.22,
+        spineY: 0.18,
+        hx: 0.0,
+        hy: 0.26,
+        hz: 0.36,
+        bx: 0.05,
+        by: 0.42,
+        bz: 0.90,
+        gx: 0.10,
+        gy: -0.88,
+        gz: 0.45
       };
       end = {
-        spineX: 0.42,
-        spineY: 0.48,
-        rShX: -0.48,
-        rShY: 0.46,
-        rShZ: 0.16,
-        rElbX: -0.12,
-        lShX: 0.44,
-        lShY: 0.34,
-        lShZ: 0.42,
-        lElbX: -0.52,
-        swX: 2.52,
-        swY: 0.22,
-        swZ: 0.22
+        pelvisY: 0.32,
+        spineX: 0.50,
+        spineY: 0.62,
+        hx: 0.08,
+        hy: -0.04,
+        hz: 0.29,
+        bx: 0.26,
+        by: -0.60,
+        bz: 0.75,
+        gx: 0.18,
+        gy: -0.78,
+        gz: -0.60
       };
     }
 
     const mix = (k) => THREE.MathUtils.lerp(start[k], end[k], swing);
     return {
       weight,
+      swing,
       isFinisher,
+      lungeDrop: lungeDrop * weight * Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.65),
       isEmittingTrail: p >= windEnd - 0.02 && p <= strikeEnd + 0.04,
+      pelvisY: mix('pelvisY'),
       spineX: mix('spineX'),
       spineY: mix('spineY'),
-      rShX: mix('rShX'),
-      rShY: mix('rShY'),
-      rShZ: mix('rShZ'),
-      rElbX: mix('rElbX'),
-      lShX: mix('lShX'),
-      lShY: mix('lShY'),
-      lShZ: mix('lShZ'),
-      lElbX: mix('lElbX'),
-      swX: mix('swX'),
-      swY: mix('swY'),
-      swZ: mix('swZ')
+      hx: qBez(start.hx, mid.hx, end.hx, swing),
+      hy: qBez(start.hy, mid.hy, end.hy, swing),
+      hz: qBez(start.hz, mid.hz, end.hz, swing),
+      bx: qBez(start.bx, mid.bx, end.bx, swing),
+      by: qBez(start.by, mid.by, end.by, swing),
+      bz: qBez(start.bz, mid.bz, end.bz, swing),
+      gx: qBez(start.gx, mid.gx, end.gx, swing),
+      gy: qBez(start.gy, mid.gy, end.gy, swing),
+      gz: qBez(start.gz, mid.gz, end.gz, swing)
     };
   }
 
@@ -1614,6 +1826,9 @@ export class SantaCharacterModel {
       yaw,
       lowerYaw: stateLowerYaw,
       waistYaw: stateWaistYaw,
+      isFreeRunning = false,
+      runLeanLocalRight = 0,
+      runLeanLocalZ = 0,
       turnInPlaceActive,
       turnInPlaceDir,
       turnInPlaceRate,
@@ -1622,6 +1837,7 @@ export class SantaCharacterModel {
       isCrouching,
       isSprinting,
       isDashing,
+      dashProgress = 0,
       isGrabbedByBoss = false,
       isBossThrown = false,
       isGuarding,
@@ -1631,6 +1847,7 @@ export class SantaCharacterModel {
       weaponMode,
       rifleRecoil,
       isAttacking,
+      attackId,
       attackComboStep,
       attackProgress,
       aimPitch,
@@ -1677,9 +1894,16 @@ export class SantaCharacterModel {
       );
     }
 
+    if (isDashing) {
+      this.dashFootstepMuteTimer = 0.14;
+    } else if (this.dashFootstepMuteTimer > 0) {
+      this.dashFootstepMuteTimer = Math.max(0, this.dashFootstepMuteTimer - dt);
+    }
+    const canPlayFootstep = !isDashing && this.dashFootstepMuteTimer <= 0;
+
     if (isGrounded && !this.wasGrounded) {
       this.landCompression = 0.14;
-      if (this.onFootstep) {
+      if (this.onFootstep && canPlayFootstep) {
         this.onFootstep(1.15, isCrouching, true);
       }
     }
@@ -1720,36 +1944,83 @@ export class SantaCharacterModel {
     this.thrownBlend = damp(this.thrownBlend, isBossThrown ? 1 : 0, 18, dt);
     this.breathTime += dt;
 
-    // Stride phase
-    const strideFreq = isCrouching ? 3.5 : isSprinting ? 2.15 : 2.35;
-    if (isGrounded && horizontalSpeed > 0.18) {
-      this.walkPhase += horizontalSpeed * strideFreq * dt;
+    // Exact ground-distance gait phase (1:1 coupled with actual world displacement so feet never slide!)
+    if (!this._footRootInitialized) {
+      this._prevFootRootPos.copy(position);
+      this._footRootInitialized = true;
+    }
+    const frameDx = position.x - this._prevFootRootPos.x;
+    const frameDz = position.z - this._prevFootRootPos.z;
+    const frameDist = Math.hypot(frameDx, frameDz);
+    const didTeleport = frameDist > 1.25;
+    this._prevFootRootPos.copy(position);
 
-      const currentHalf = Math.floor((this.walkPhase + Math.PI * 0.5) / Math.PI);
-      if (currentHalf !== this.lastStepHalf) {
-        this.lastStepHalf = currentHalf;
-        if (this.onFootstep) {
-          const intensity = isCrouching ? 0.42 : isSprinting ? 1.0 : 0.72;
-          this.onFootstep(intensity, isCrouching, false);
-        }
-      }
+    const effectiveSpeed = !didTeleport && dt > 0.0001 ? frameDist / dt : horizontalSpeed;
+    const strafeFactor = THREE.MathUtils.clamp(
+      Math.abs(localMoveX) - Math.abs(localMoveZ) * 0.5,
+      0,
+      1
+    );
+    const runRatio =
+      THREE.MathUtils.smoothstep(effectiveSpeed, 1.8, 5.6) *
+      (1 - this.crouchBlend * 0.85) *
+      (1 - strafeFactor * 0.45);
+    // Longer heroic running stride (~3.0-3.2 steps/sec at full run) with true aerial flight phase & 0-slip stance
+    const stanceDuty = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.46, 0.23, runRatio),
+      0.45,
+      this.crouchBlend
+    );
+    const baseStroke = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.72, 0.86, runRatio),
+      0.66,
+      this.crouchBlend
+    );
+    const contactStroke = THREE.MathUtils.lerp(baseStroke, 0.52, strafeFactor);
+    const fullCycleDist = Math.max(1.1, contactStroke / stanceDuty);
+
+    const activeMove =
+      isGrounded && !isDashing ? THREE.MathUtils.clamp(effectiveSpeed / 1.35, 0, 1) : 0;
+    const moveBlend = THREE.MathUtils.smoothstep(activeMove, 0.0, 0.35);
+
+    const travelDirX = frameDist > 0.0005 ? frameDx / frameDist : Math.sin(lowerYaw);
+    const travelDirZ = frameDist > 0.0005 ? frameDz / frameDist : Math.cos(lowerYaw);
+
+    // Align initial gait phase cleanly when starting from standstill so the front foot stays planted
+    if (moveBlend > 0.18 && !this.wasMoving && this.feet[0].initialized && this.feet[1].initialized) {
+      const lAhead =
+        (this.feet[0].worldPos.x - position.x) * travelDirX +
+        (this.feet[0].worldPos.z - position.z) * travelDirZ;
+      const rAhead =
+        (this.feet[1].worldPos.x - position.x) * travelDirX +
+        (this.feet[1].worldPos.z - position.z) * travelDirZ;
+      // Place the already-forward foot near mid-stance so the trailing foot swings immediately
+      this.walkPhase = (lAhead >= rAhead ? stanceDuty * 0.35 : 0.5 + stanceDuty * 0.35) * Math.PI * 2;
+      this.feet[0].wasPlanted = lAhead >= rAhead;
+      this.feet[1].wasPlanted = rAhead > lAhead;
+      this.feet[0].isStepping = false;
+      this.feet[1].isStepping = false;
+      this.feet[0].plantPos.copy(this.feet[0].worldPos);
+      this.feet[0].liftPos.copy(this.feet[0].worldPos);
+      this.feet[1].plantPos.copy(this.feet[1].worldPos);
+      this.feet[1].liftPos.copy(this.feet[1].worldPos);
+    }
+    this.wasMoving = moveBlend > 0.18;
+
+    if (isGrounded && !isDashing && !didTeleport && frameDist > 0.0002) {
+      this.walkPhase += (frameDist / fullCycleDist) * Math.PI * 2;
     } else if (!isGrounded) {
       this.walkPhase += dt * 1.4;
     }
 
-    const activeMove = isGrounded ? THREE.MathUtils.clamp(horizontalSpeed / 1.4, 0, 1) : 0;
-    const moveBlend = THREE.MathUtils.smoothstep(activeMove, 0.0, 0.45);
     const cycle = this.walkPhase;
     const sinC = Math.sin(cycle);
     const cosC = Math.cos(cycle);
-    const doubleBob = Math.abs(sinC);
 
-    // Turn-in-place step phase & subtle footstep trigger
+    // Turn-in-place blend (actual footstep audio & foot lifts are driven by sequential step-to-stance IK below)
     const turningIdle = Boolean(turnInPlaceActive) && isGrounded && activeMove < 0.2;
     if (turningIdle && !this.wasTurnInPlace) {
-      // Lead with the foot on the turn side (left for +1/CCW, right for -1/CW)
       this.turnStepPhase = (turnInPlaceDir ?? 1) >= 0 ? 0.18 : Math.PI + 0.18;
-      this.lastTurnStepHalf = Math.floor(this.turnStepPhase / Math.PI);
     }
     this.wasTurnInPlace = turningIdle;
     this.turnStepBlend = damp(this.turnStepBlend, turningIdle ? 1 : 0, turningIdle ? 16 : 12, dt);
@@ -1757,70 +2028,108 @@ export class SantaCharacterModel {
     if (turningIdle) {
       const stepRate = Math.max(Math.abs(turnInPlaceRate ?? 0) * 3.1, 5.2);
       this.turnStepPhase += stepRate * dt;
-      const currentTurnHalf = Math.floor(this.turnStepPhase / Math.PI);
-      if (currentTurnHalf !== this.lastTurnStepHalf) {
-        this.lastTurnStepHalf = currentTurnHalf;
-        if (this.onFootstep) {
-          this.onFootstep(isCrouching ? 0.24 : 0.38, isCrouching, false);
-        }
-      }
     }
 
-    // Analytical athletic stance (bent knees ~29–33°, left leg forward, right leg braced back)
-    const stanceDropH = THREE.MathUtils.lerp(0.762, 0.505, this.crouchBlend);
-    const stanceLeftZ = THREE.MathUtils.lerp(0.165, 0.185, this.crouchBlend);
-    const stanceRightZ = THREE.MathUtils.lerp(-0.125, -0.14, this.crouchBlend);
-    const idleLeftIK = solveSagittalLegIK(stanceDropH, stanceLeftZ);
-    const idleRightIK = solveSagittalLegIK(stanceDropH, stanceRightZ);
-    const idlePelvisY = LEG_HIP_DROP + stanceDropH + LEG_BOOT_SOLE;
+    // Evaluate active 3-hit Mode 1 two-handed slash pose BEFORE pelvis so hips & drop commit to the strike!
+    const slash = isAttacking ? this._evaluateSlashPose(attackComboStep, attackProgress) : null;
+    const slashW = slash ? slash.weight : 0;
 
-    // Walk / run baseline keeps a subtle athletic knee bend instead of stiff straight legs
-    const walkBaseHipFlex = THREE.MathUtils.lerp(-0.26, -0.94, this.crouchBlend);
-    const walkBaseKneeBend = THREE.MathUtils.lerp(0.52, 1.72, this.crouchBlend);
-    const walkPelvisY =
-      LEG_HIP_DROP +
-      LEG_THIGH_LEN * Math.cos(walkBaseHipFlex) +
-      LEG_SHIN_LEN * Math.cos(walkBaseHipFlex + walkBaseKneeBend) +
-      LEG_BOOT_SOLE;
+    // Athletic pelvis height: lowers into a dynamic running crouch, attack lunge, or low samurai dash!
+    const stanceDropH = THREE.MathUtils.lerp(0.748, 0.505, this.crouchBlend);
+    const runDropH = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.708, 0.658, runRatio),
+      0.505,
+      this.crouchBlend
+    );
+    const slopeSin = Math.hypot(groundNormal.x, groundNormal.z);
+    const slopePelvisDrop = Math.min(0.06, slopeSin * 0.36) * (1 - this.crouchBlend * 0.6);
+    const attackLungeDrop = slash ? slash.lungeDrop * (1 - this.crouchBlend * 0.6) : 0;
+    const dashPelvisDrop =
+      (isDashing
+        ? Math.sin(Math.min(1, dashProgress * 1.35) * Math.PI * 0.65) * 0.105
+        : this.dashBlend * 0.08) *
+      (1 - this.crouchBlend * 0.5);
+    const baseDropH =
+      THREE.MathUtils.lerp(stanceDropH, runDropH, moveBlend) -
+      slopePelvisDrop -
+      attackLungeDrop -
+      dashPelvisDrop;
+    const basePelvisY = LEG_HIP_DROP + baseDropH + LEG_BOOT_SOLE;
 
-    const fkPelvisY = THREE.MathUtils.lerp(idlePelvisY, walkPelvisY, moveBlend);
-
+    // Running flight bounce: absorbs impact at mid-stance (u = duty/2), springs up during aerial flight between steps!
+    const gaitU = ((cycle / (Math.PI * 2)) % 1 + 1) % 1;
     const walkBob =
-      (doubleBob - 0.5) *
-      THREE.MathUtils.lerp(0.055, 0.105, this.sprintBlend) *
+      -Math.cos((gaitU - stanceDuty * 0.5) * Math.PI * 4) *
+      THREE.MathUtils.lerp(0.020, 0.046, runRatio) *
       activeMove *
-      (1.0 - this.guardBlend * 0.45);
+      (1.0 - this.guardBlend * 0.45) *
+      (1.0 - slashW * 0.85) *
+      (1.0 - this.dashBlend);
     const idleBreath = Math.sin(this.breathTime * 2.1) * 0.008 * (1 - activeMove);
     const turnBob = -Math.abs(Math.sin(this.turnStepPhase)) * 0.018 * this.turnStepBlend;
-    this.pelvis.position.y = fkPelvisY + walkBob + idleBreath + turnBob - this.landCompression;
+    this.pelvis.position.y = basePelvisY + walkBob + idleBreath + turnBob - this.landCompression;
     this.pelvis.position.x = Math.cos(this.turnStepPhase) * 0.022 * this.turnStepBlend;
 
     const targetBank =
       THREE.MathUtils.clamp(-turnRate * 0.045, -0.14, 0.14) * activeMove * (1 - this.guardBlend);
     this.bankAngle = damp(this.bankAngle, targetBank, 9, dt);
     const struggleWiggle = Math.sin(this.breathTime * 17.5) * 0.14 * this.grabbedBlend;
-    this.pelvis.rotation.x = -0.16 * this.grabbedBlend - 0.62 * this.thrownBlend;
+    const pelvisRunLean =
+      (isFreeRunning && isGrounded ? 0.115 * runRatio * (1 - this.crouchBlend * 0.6) : 0) *
+      activeMove *
+      (1 - this.grabbedBlend) *
+      (1 - this.thrownBlend);
+    this.pelvis.rotation.x =
+      pelvisRunLean +
+      0.14 * this.dashBlend * (1 - this.grabbedBlend) * (1 - this.thrownBlend) -
+      0.16 * this.grabbedBlend -
+      0.62 * this.thrownBlend;
     this.pelvis.rotation.z = this.bankAngle + struggleWiggle;
-    const pelvisYawWalk = sinC * 0.06 * activeMove * (1 - this.guardBlend * 0.7);
-    const pelvisYawTurn = Math.sin(this.turnStepPhase) * 0.055 * this.turnStepBlend;
-    const pelvisYawTotal = pelvisYawWalk + pelvisYawTurn;
+    // Contra-lateral pelvis rotation + hip whip into sword swing or samurai lunge dash!
+    const pelvisYawWalk = -cosC * 0.065 * activeMove * (1 - this.guardBlend * 0.7) * (1 - slashW);
+    const pelvisYawTurn = Math.sin(this.turnStepPhase) * 0.055 * this.turnStepBlend * (1 - slashW);
+    const pelvisYawSlash = slash ? slash.pelvisY * slashW : 0;
+    const dashPullSide = this.dashPullFootIdx === 0 ? 1 : -1;
+    const pelvisYawDash = dashPullSide * 0.18 * this.dashBlend * (1 - slashW);
+    const pelvisYawTotal = pelvisYawWalk + pelvisYawTurn + pelvisYawSlash + pelvisYawDash;
     this.pelvis.rotation.y = pelvisYawTotal;
-
-    // Evaluate active 4-hit Mode 1 slash pose
-    const slash = isAttacking ? this._evaluateSlashPose(attackComboStep, attackProgress) : null;
-    const slashW = slash ? slash.weight : 0;
 
     // Bite chomp lean when eating a hooked reindeer piece
     const biteLean = Math.sin(Math.min(1, hookBiteTimer * 4.5) * Math.PI) * 0.24;
 
-    // Upper body posture + always-on aim yaw & pitch tracking
+    // Upper body posture + strong directional lean into movement vector & aim tracking
     const aimFocus = Math.max(this.guardBlend, this.rifleBlend, this.hookBlend, this.staffCastBlend);
     const crouchLean = 0.34 * this.crouchBlend;
-    const stanceForwardLean = 0.055 * (1 - this.crouchBlend) * (1 - activeMove);
+    const stanceForwardLean = 0.065 * (1 - this.crouchBlend) * (1 - activeMove);
     const sprintLean = 0.24 * this.sprintBlend * activeMove * (1 - this.rifleBlend * 0.5);
-    const dashLean = 0.36 * this.dashBlend;
-    const walkLean = 0.06 * activeMove * (1 - this.sprintBlend);
-    const aimSpinePitch = -aimPitch * THREE.MathUtils.lerp(0.24, 0.38, aimFocus);
+    const dashLean = 0.42 * this.dashBlend;
+    const freeRunLeanW = isFreeRunning && isGrounded ? 1 - this.crouchBlend * 0.45 : 0;
+    const runPitchAmp = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.14, 0.22, runRatio),
+      THREE.MathUtils.lerp(0.24, 0.38, runRatio),
+      freeRunLeanW
+    );
+    const targetRunLeanPitch =
+      THREE.MathUtils.clamp(runLeanLocalZ, -0.45, 1.25) *
+      runPitchAmp *
+      activeMove *
+      (1 - this.sprintBlend) *
+      (1 - this.rifleBlend * 0.45);
+    const runRollAmp = THREE.MathUtils.lerp(0.15, 0.30, freeRunLeanW);
+    const targetRunLeanRoll =
+      THREE.MathUtils.clamp(runLeanLocalRight, -1.1, 1.1) *
+      runRollAmp *
+      activeMove *
+      (1 - slashW);
+
+    this.runLeanPitch = damp(this.runLeanPitch, targetRunLeanPitch, 9.5, dt);
+    this.runLeanRoll = damp(this.runLeanRoll, targetRunLeanRoll, 9.5, dt);
+
+    const aimYaw = state.aimYaw ?? yaw;
+    const maxTorsoTwist = 1.187; // ~68 deg
+    const clampedWaistYaw = THREE.MathUtils.clamp(waistYaw, -maxTorsoTwist, maxTorsoTwist);
+    const torsoAimAlign = Math.max(0, Math.cos(normalizeAngle(aimYaw - (lowerYaw + clampedWaistYaw))));
+    const aimSpinePitch = -aimPitch * THREE.MathUtils.lerp(0.16, 0.34, aimFocus) * torsoAimAlign;
     const hookSpineY = (isHookActive ? -0.18 - hookCharge * 0.38 : 0) + (hookThrowTimer > 0 ? 0.42 : 0);
 
     const baseSpineX =
@@ -1828,7 +2137,7 @@ export class SantaCharacterModel {
       stanceForwardLean +
       sprintLean +
       dashLean +
-      walkLean +
+      this.runLeanPitch +
       aimSpinePitch +
       0.08 * this.guardBlend -
       0.12 * this.staffShieldBlend +
@@ -1837,11 +2146,14 @@ export class SantaCharacterModel {
       biteLean +
       Math.sin(this.breathTime * 2.1) * 0.012;
 
-    // Orthodox bladed upper-body poise pairing with left-leg-forward stance
-    const freeBladedYaw = -0.14 * (1 - aimFocus) * (1 - this.sprintBlend * 0.75);
+    // Orthodox bladed two-handed poise (-22° in Mode 1 stance so upright sword sits cleanly right of right shoulder!)
+    const mode1StanceW = (1 - aimFocus) * (1 - this.staffBlend) * (1 - slashW);
+    const bladedAngle = THREE.MathUtils.lerp(-0.14, -0.38, mode1StanceW);
+    const freeBladedYaw =
+      bladedAngle * (1 - aimFocus) * (1 - this.sprintBlend * 0.75) * (1 - activeMove * (isFreeRunning ? 0.45 : 0));
     const poseSpineBaseY =
       freeBladedYaw +
-      -sinC * 0.07 * activeMove * (1 - aimFocus * 0.85) +
+      cosC * 0.07 * activeMove * (1 - aimFocus * 0.85) +
       this.guardBlend * -0.22 +
       this.rifleBlend * -0.26 +
       this.staffCastBlend * -0.18 +
@@ -1854,46 +2166,59 @@ export class SantaCharacterModel {
       ? THREE.MathUtils.lerp(poseSpineBaseY, slash.spineY, slashW)
       : poseSpineBaseY;
 
-    // Waist twist keeps upper body locked to aimYaw; overflow past ±68° rolls smoothly into head yaw
-    const maxTorsoTwist = 1.187; // ~68 deg
-    const maxHeadExtraYaw = 0.84; // ~48 deg
-    const clampedWaistYaw = THREE.MathUtils.clamp(waistYaw, -maxTorsoTwist, maxTorsoTwist);
-    const headOverflowYaw = THREE.MathUtils.clamp(
-      waistYaw - clampedWaistYaw,
-      -maxHeadExtraYaw,
-      maxHeadExtraYaw
-    );
-    const torsoAimYaw = clampedWaistYaw - pelvisYawTotal;
+    // During attacks, let pelvisYawSlash ADD to spine+chest twist instead of being canceled out!
+    const torsoAimYaw = clampedWaistYaw - (pelvisYawTotal - pelvisYawSlash);
 
     this.spine.rotation.x = totalSpineX * 0.45;
     this.spine.rotation.y = torsoAimYaw * 0.42 + poseSpineY * 0.35;
+    this.spine.rotation.z = this.runLeanRoll * 0.45;
 
     this.chestGroup.rotation.x = totalSpineX * 0.55;
     this.chestGroup.rotation.y = torsoAimYaw * 0.58 + poseSpineY * 0.65;
+    this.chestGroup.rotation.z = this.runLeanRoll * 0.55;
 
-    // Head stabilization + always-on vertical & horizontal aim lock
+    // Head tracks aimed direction as far as neck mobility allows (±75° max) with rear-seam hysteresis
+    const chestWorldYaw =
+      lowerYaw +
+      pelvisYawTotal +
+      this.spine.rotation.y +
+      this.chestGroup.rotation.y -
+      poseSpineY * 0.45 * slashW;
+    const rawNeckDelta = normalizeAngle(aimYaw - chestWorldYaw);
+
+    if (Math.abs(rawNeckDelta) < NECK_REAR_HYSTERESIS) {
+      if (Math.abs(rawNeckDelta) > 0.12) {
+        this.headLookSide = Math.sign(rawNeckDelta);
+      }
+    }
+
+    let targetNeckYaw =
+      Math.abs(rawNeckDelta) >= NECK_REAR_HYSTERESIS
+        ? this.headLookSide * MAX_NECK_YAW
+        : THREE.MathUtils.clamp(rawNeckDelta, -MAX_NECK_YAW, MAX_NECK_YAW);
+
+    const ragdollHeadW = Math.max(this.grabbedBlend, this.thrownBlend);
+    targetNeckYaw *= 1 - ragdollHeadW;
+
+    this.headYaw = damp(this.headYaw, targetNeckYaw, 16, dt);
+    this.headYaw = THREE.MathUtils.clamp(this.headYaw, -MAX_NECK_YAW, MAX_NECK_YAW);
+    this.headGroup.rotation.y = this.headYaw;
+
+    // Head stabilization across pelvis + torso pitch & lateral lean even while glancing over the shoulder
+    const torsoLeanX = pelvisRunLean + crouchLean + stanceForwardLean + sprintLean + this.runLeanPitch;
+    const torsoLeanZ = this.runLeanRoll;
+    const cosH = Math.cos(this.headYaw);
+    const sinH = Math.sin(this.headYaw);
+    const headStabX = -(torsoLeanX * cosH - torsoLeanZ * sinH) * 0.78;
+    const headStabZ = -(torsoLeanX * sinH + torsoLeanZ * cosH) * 0.74;
+
     const headPitchFactor = THREE.MathUtils.lerp(0.52, 0.44, aimFocus);
     this.headGroup.rotation.x = THREE.MathUtils.clamp(
-      -crouchLean * 0.65 -
-        stanceForwardLean * 0.7 -
-        sprintLean * 0.55 -
-        aimPitch * headPitchFactor +
-        biteLean * 0.8,
-      -0.88,
+      headStabX - aimPitch * headPitchFactor + biteLean * 0.8,
+      -0.95,
       0.82
     );
-    const headCounterPoseY = -(
-      freeBladedYaw +
-      this.guardBlend * -0.22 +
-      this.rifleBlend * -0.26 +
-      this.staffCastBlend * -0.18 +
-      hookSpineY * 0.55 * this.hookBlend
-    );
-    this.headGroup.rotation.y = THREE.MathUtils.lerp(
-      headCounterPoseY + headOverflowYaw,
-      -poseSpineY * 0.55 + headOverflowYaw,
-      slashW
-    );
+    this.headGroup.rotation.z = THREE.MathUtils.clamp(headStabZ * (1 - ragdollHeadW), -0.38, 0.38);
 
     // Spring-damper physics for Santa's floppy pom-pom hat tail (bounces with steps, turns, jumps & dashes!)
     const hatDt = THREE.MathUtils.clamp(dt, 0.001, 0.033);
@@ -1925,86 +2250,483 @@ export class SantaCharacterModel {
     this.hoodTail.rotation.x = this.hatSpringX;
     this.hoodTail.rotation.z = this.hatSpringZ;
 
-    // Legs kinematics: Athletic split stance + turn-in-place pivot steps + tactical strafe/walk/sprint
-    const turnSin = Math.sin(this.turnStepPhase);
-    const lTurnLift = Math.max(0, turnSin) * this.turnStepBlend;
-    const rTurnLift = Math.max(0, -turnSin) * this.turnStepBlend;
-    const lTurnShift =
-      Math.cos(this.turnStepPhase) * 0.08 * this.turnStepBlend * (turnInPlaceDir || 1);
-    const rTurnShift = -lTurnShift;
+    // =========================================================================
+    // WORLD-SPACE FOOT-LOCKED 3D 2-BONE LEG IK (ZERO FOOT-SLIDING!)
+    // =========================================================================
+    this.root.updateMatrixWorld(true);
+    this._invPelvisMat.copy(this.pelvis.matrixWorld).invert();
 
-    const lHipIdle = idleLeftIK.hipX - lTurnLift * 0.28 - lTurnShift;
-    const lKneeIdle = idleLeftIK.kneeX + lTurnLift * 0.54;
-    const rHipIdle = idleRightIK.hipX - rTurnLift * 0.28 - rTurnShift;
-    const rKneeIdle = idleRightIK.kneeX + rTurnLift * 0.54;
+    const lowerFwdX = Math.sin(lowerYaw);
+    const lowerFwdZ = Math.cos(lowerYaw);
+    const lowerLeftX = Math.cos(lowerYaw);
+    const lowerLeftZ = -Math.sin(lowerYaw);
 
-    const strideDir = localMoveZ < -0.25 ? -1 : 1;
-    const lateralStrafeExcess = THREE.MathUtils.clamp(
-      Math.abs(localMoveX) - Math.abs(localMoveZ),
-      0,
-      1
-    );
-    const fwdStrideScale = THREE.MathUtils.lerp(1.0, 0.54, lateralStrafeExcess);
-    const strafeBias =
-      THREE.MathUtils.clamp(localMoveX, -1, 1) * (1 - this.sprintBlend * 0.65) * 0.30;
-    const strideAmp =
-      THREE.MathUtils.lerp(0.50, 0.86, this.sprintBlend) *
-      THREE.MathUtils.lerp(1.0, 0.76, this.crouchBlend) *
-      fwdStrideScale *
-      activeMove;
+    const sampleFootGroundY = (wx, wz) => {
+      if (groundHeight < -10) return position.y;
+      const ny = Math.max(0.45, groundNormal.y);
+      const dySlope =
+        -((wx - position.x) * groundNormal.x + (wz - position.z) * groundNormal.z) / ny;
+      return groundHeight + THREE.MathUtils.clamp(dySlope, -0.35, 0.35);
+    };
 
-    const lSwing = sinC * strideAmp * strideDir;
-    const lLift = Math.max(0, cosC * strideDir) * activeMove;
-    const lHipWalk = walkBaseHipFlex - lSwing - lLift * 0.16;
-    const lKneeWalk =
-      walkBaseKneeBend +
-      Math.max(
-        0.04,
-        lLift * THREE.MathUtils.lerp(0.64, 1.08, this.sprintBlend) + Math.max(0, -lSwing) * 0.34
+    // Samurai dash start/exit detection: choose the front, closer-to-ground foot to pull Santa forward
+    // while whipping the rear leg explosively forward into a bent-knee samurai lunge pose!
+    if (isDashing && !this.wasDashing) {
+      const f0 = this.feet[0];
+      const f1 = this.feet[1];
+      if (f0.initialized && f1.initialized) {
+        const g0 = sampleFootGroundY(f0.worldPos.x, f0.worldPos.z) + LEG_BOOT_SOLE;
+        const g1 = sampleFootGroundY(f1.worldPos.x, f1.worldPos.z) + LEG_BOOT_SOLE;
+        const h0 = Math.max(0, f0.worldPos.y - g0);
+        const h1 = Math.max(0, f1.worldPos.y - g1);
+        const fwd0 = (f0.worldPos.x - position.x) * lowerFwdX + (f0.worldPos.z - position.z) * lowerFwdZ;
+        const fwd1 = (f1.worldPos.x - position.x) * lowerFwdX + (f1.worldPos.z - position.z) * lowerFwdZ;
+        this.dashPullFootIdx = fwd0 - h0 * 1.8 >= fwd1 - h1 * 1.8 ? 0 : 1;
+      } else {
+        this.dashPullFootIdx = 0;
+      }
+      this.dashStartHipX[0] = this.leftHip.rotation.x;
+      this.dashStartHipX[1] = this.rightHip.rotation.x;
+      this.dashStartKneeX[0] = this.leftKnee.rotation.x;
+      this.dashStartKneeX[1] = this.rightKnee.rotation.x;
+      this.dashStartHipZ[0] = this.leftHip.rotation.z;
+      this.dashStartHipZ[1] = this.rightHip.rotation.z;
+    } else if (!isDashing && this.wasDashing) {
+      // Seamless handoff out of samurai dash: sync both feet to their actual world ankle positions (no teleport snap!)
+      this.root.updateMatrixWorld(true);
+      this.leftAnkle.getWorldPosition(this.feet[0].worldPos);
+      this.rightAnkle.getWorldPosition(this.feet[1].worldPos);
+      const swingIdx = 1 - this.dashPullFootIdx;
+      for (let i = 0; i < 2; i++) {
+        const f = this.feet[i];
+        const gy = sampleFootGroundY(f.worldPos.x, f.worldPos.z) + LEG_BOOT_SOLE;
+        f.plantPos.set(f.worldPos.x, gy, f.worldPos.z);
+        f.liftPos.copy(f.worldPos);
+        f.isStepping = false;
+        f.stepT = 0;
+        // Front whipped leg lands first, trailing leg stays ready to swing forward!
+        f.wasPlanted = i !== swingIdx;
+      }
+      // Align walkPhase so if player continues running, the forward whipped leg smoothly catches the ground
+      this.walkPhase = (swingIdx === 0 ? 0.02 : 0.52) * Math.PI * 2;
+      this.wasMoving = moveBlend > 0.18;
+    }
+    this.wasDashing = isDashing;
+
+    const stanceLeftZ = THREE.MathUtils.lerp(0.165, 0.185, this.crouchBlend);
+    const stanceRightZ = THREE.MathUtils.lerp(-0.125, -0.14, this.crouchBlend);
+    const stanceAttitude = (1 - moveBlend * 0.78) * (1 - this.airBlend) * (1 - this.dashBlend);
+
+    const resetFeetToGround = !isGrounded || didTeleport;
+    const legJoints = [
+      {
+        foot: this.feet[0],
+        otherFoot: this.feet[1],
+        hip: this.leftHip,
+        knee: this.leftKnee,
+        ankle: this.leftAnkle,
+        phaseOffset: 0.0,
+        idleZ: stanceLeftZ,
+        hipY: 0.06 * stanceAttitude,
+        airHipX: -0.45,
+        airKneeX: 0.82
+      },
+      {
+        foot: this.feet[1],
+        otherFoot: this.feet[0],
+        hip: this.rightHip,
+        knee: this.rightKnee,
+        ankle: this.rightAnkle,
+        phaseOffset: 0.5,
+        idleZ: stanceRightZ,
+        hipY: -0.22 * stanceAttitude,
+        airHipX: -0.18,
+        airKneeX: 0.52
+      }
+    ];
+
+    // Precompute ideal grounded stance footholds for both feet so stopping picks the farthest foot to step first
+    const stanceWidth = THREE.MathUtils.lerp(0.118, 0.132, stanceAttitude);
+    for (const leg of legJoints) {
+      const side = leg.foot.side;
+      leg.hipWorldX = position.x + lowerLeftX * (side * stanceWidth);
+      leg.hipWorldZ = position.z + lowerLeftZ * (side * stanceWidth);
+      leg.idleWorldX = leg.hipWorldX + lowerFwdX * leg.idleZ;
+      leg.idleWorldZ = leg.hipWorldZ + lowerFwdZ * leg.idleZ;
+      leg.idleWorldY = sampleFootGroundY(leg.idleWorldX, leg.idleWorldZ) + LEG_BOOT_SOLE;
+      leg.stanceErr = Math.hypot(
+        leg.foot.worldPos.x - leg.idleWorldX,
+        leg.foot.worldPos.z - leg.idleWorldZ
       );
+    }
 
-    const rSwing = -sinC * strideAmp * strideDir;
-    const rLift = Math.max(0, -cosC * strideDir) * activeMove;
-    const rHipWalk = walkBaseHipFlex - rSwing - rLift * 0.16;
-    const rKneeWalk =
-      walkBaseKneeBend +
-      Math.max(
-        0.04,
-        rLift * THREE.MathUtils.lerp(0.64, 1.08, this.sprintBlend) + Math.max(0, -rSwing) * 0.34
-      );
+    // Dedicated bold forward lunge step when attacking on the ground!
+    const useAttackLungeFootwork = Boolean(isAttacking) && isGrounded && !isDashing && !didTeleport;
+    if (useAttackLungeFootwork) {
+      if (attackId !== this.lastAttackStepId) {
+        this.lastAttackStepId = attackId;
+        this.attackStepFootIdx = attackComboStep === 2 ? 1 : 0;
+        this.attackStepStomped = false;
+        const leadFoot = this.feet[this.attackStepFootIdx];
+        const rearFoot = this.feet[1 - this.attackStepFootIdx];
+        if (leadFoot.initialized) {
+          this.attackStepStart.copy(leadFoot.worldPos);
+          leadFoot.isStepping = false;
+        }
+        if (rearFoot.initialized) {
+          rearFoot.plantPos.set(
+            rearFoot.worldPos.x,
+            sampleFootGroundY(rearFoot.worldPos.x, rearFoot.worldPos.z) + LEG_BOOT_SOLE,
+            rearFoot.worldPos.z
+          );
+          rearFoot.isStepping = false;
+          rearFoot.wasPlanted = true;
+        }
+      }
+    } else {
+      this.lastAttackStepId = 0;
+      this.attackStepStomped = false;
+    }
 
-    const lHipGround = THREE.MathUtils.lerp(lHipIdle, lHipWalk, moveBlend);
-    const lKneeGround = THREE.MathUtils.lerp(lKneeIdle, lKneeWalk, moveBlend);
-    const rHipGround = THREE.MathUtils.lerp(rHipIdle, rHipWalk, moveBlend);
-    const rKneeGround = THREE.MathUtils.lerp(rKneeIdle, rKneeWalk, moveBlend);
+    // If stopping / idle and a running swing foot is still in the air, land ONLY one foot at a time
+    // (if both were mid-flight, plant the lower/closer-to-ground foot first so Santa never floats or gathers both feet at once)
+    if (!resetFeetToGround && !isDashing && !useAttackLungeFootwork && moveBlend <= 0.18) {
+      const airLegs = legJoints.filter((leg) => leg.foot.initialized && !leg.foot.wasPlanted && !leg.foot.isStepping);
+      if (airLegs.length === 2) {
+        const y0 = airLegs[0].foot.worldPos.y - airLegs[0].idleWorldY;
+        const y1 = airLegs[1].foot.worldPos.y - airLegs[1].idleWorldY;
+        const lowerLeg = y0 <= y1 ? airLegs[0] : airLegs[1];
+        const higherLeg = y0 <= y1 ? airLegs[1] : airLegs[0];
+        // Plant the lower foot cleanly where it is right now; the higher foot steps sequentially into stance first
+        lowerLeg.foot.plantPos.set(
+          lowerLeg.foot.worldPos.x,
+          sampleFootGroundY(lowerLeg.foot.worldPos.x, lowerLeg.foot.worldPos.z) + LEG_BOOT_SOLE,
+          lowerLeg.foot.worldPos.z
+        );
+        lowerLeg.foot.worldPos.copy(lowerLeg.foot.plantPos);
+        lowerLeg.foot.liftPos.copy(lowerLeg.foot.plantPos);
+        lowerLeg.foot.wasPlanted = true;
+        lowerLeg.stanceErr = Math.hypot(
+          lowerLeg.foot.plantPos.x - lowerLeg.idleWorldX,
+          lowerLeg.foot.plantPos.z - lowerLeg.idleWorldZ
+        );
 
-    const lHipAir = -0.45;
-    const lKneeAir = 0.82;
-    const rHipAir = -0.18;
-    const rKneeAir = 0.52;
+        higherLeg.foot.isStepping = true;
+        higherLeg.foot.stepStart.copy(higherLeg.foot.worldPos);
+        higherLeg.foot.stepT = 0;
+        higherLeg.foot.stepDur = THREE.MathUtils.clamp(0.18 + higherLeg.stanceErr * 0.18, 0.18, 0.28);
+        higherLeg.foot.stepLift = THREE.MathUtils.clamp(0.05 + higherLeg.stanceErr * 0.14, 0.05, 0.12);
+        higherLeg.foot.wasPlanted = true;
+      } else if (airLegs.length === 1) {
+        const leg = airLegs[0];
+        leg.foot.isStepping = true;
+        leg.foot.stepStart.copy(leg.foot.worldPos);
+        leg.foot.stepT = 0;
+        leg.foot.stepDur = THREE.MathUtils.clamp(0.18 + leg.stanceErr * 0.18, 0.18, 0.28);
+        leg.foot.stepLift = THREE.MathUtils.clamp(0.05 + leg.stanceErr * 0.14, 0.05, 0.12);
+        leg.foot.wasPlanted = true;
+      }
+    }
 
-    const stanceAttitude = (1 - moveBlend * 0.75) * (1 - this.airBlend);
-    const hipSplayZ = THREE.MathUtils.lerp(0.072, 0.095, this.crouchBlend) * stanceAttitude;
+    for (const leg of legJoints) {
+      const {
+        foot,
+        otherFoot,
+        hip,
+        knee,
+        ankle,
+        phaseOffset,
+        hipY,
+        airHipX,
+        airKneeX,
+        hipWorldX,
+        hipWorldZ,
+        idleWorldX,
+        idleWorldY,
+        idleWorldZ,
+        stanceErr
+      } = leg;
+      const side = foot.side;
 
-    this.leftHip.rotation.x =
-      THREE.MathUtils.lerp(lHipGround, lHipAir, this.airBlend) - this.landCompression * 2.2;
-    this.leftKnee.rotation.x =
-      THREE.MathUtils.lerp(lKneeGround, lKneeAir, this.airBlend) + this.landCompression * 3.8;
-    this.leftHip.rotation.y = 0.06 * stanceAttitude;
-    this.leftHip.rotation.z = hipSplayZ + strafeBias * sinC * 0.65;
-    const lAnkleFlat = THREE.MathUtils.lerp(0.96 - lTurnLift * 0.45, 0.55, moveBlend);
-    this.leftAnkle.rotation.x = -(this.leftHip.rotation.x + this.leftKnee.rotation.x) * lAnkleFlat;
-    this.leftAnkle.rotation.z = -this.leftHip.rotation.z * (1 - this.airBlend);
+      if (!foot.initialized || resetFeetToGround) {
+        foot.worldPos.set(idleWorldX, idleWorldY, idleWorldZ);
+        foot.plantPos.copy(foot.worldPos);
+        foot.liftPos.copy(foot.worldPos);
+        foot.isStepping = false;
+        foot.stepT = 0;
+        foot.pitch = 0;
+        foot.wasPlanted = true;
+        foot.initialized = true;
+      } else if (isDashing) {
+        // Samurai dash drives leg joints directly below; suppress stop-stepping & footstep SFX during dash
+        foot.isStepping = false;
+        foot.stepT = 0;
+      } else if (useAttackLungeFootwork) {
+        // Explicit bold forward attack lunge step: lead foot strides big & stomps on impact, rear foot braces firmly behind!
+        const isLeadFoot = (side > 0 ? 0 : 1) === this.attackStepFootIdx;
+        const isFin = attackComboStep === 3;
+        const stepEndP = isFin ? 0.42 : 0.36;
+        foot.isStepping = false;
 
-    this.rightHip.rotation.x =
-      THREE.MathUtils.lerp(rHipGround, rHipAir, this.airBlend) - this.landCompression * 2.2;
-    this.rightKnee.rotation.x =
-      THREE.MathUtils.lerp(rKneeGround, rKneeAir, this.airBlend) + this.landCompression * 3.8;
-    this.rightHip.rotation.y = -0.22 * stanceAttitude;
-    this.rightHip.rotation.z = -hipSplayZ - strafeBias * sinC * 0.65;
-    const rAnkleFlat = THREE.MathUtils.lerp(0.96 - rTurnLift * 0.45, 0.55, moveBlend);
-    this.rightAnkle.rotation.x = -(this.rightHip.rotation.x + this.rightKnee.rotation.x) * rAnkleFlat;
-    this.rightAnkle.rotation.z = -this.rightHip.rotation.z * (1 - this.airBlend);
+        if (isLeadFoot) {
+          const leadReach = (isFin ? 0.50 : 0.43) * (1 - this.crouchBlend * 0.25);
+          const targetX = hipWorldX + lowerFwdX * leadReach;
+          const targetZ = hipWorldZ + lowerFwdZ * leadReach;
+          const targetY = sampleFootGroundY(targetX, targetZ) + LEG_BOOT_SOLE;
+
+          if (attackProgress < stepEndP) {
+            const s = THREE.MathUtils.clamp(attackProgress / stepEndP, 0, 1);
+            const hEase = s * s * (3 - 2 * s);
+            const wx = THREE.MathUtils.lerp(this.attackStepStart.x, targetX, hEase);
+            const wz = THREE.MathUtils.lerp(this.attackStepStart.z, targetZ, hEase);
+            const groundHere = sampleFootGroundY(wx, wz) + LEG_BOOT_SOLE;
+            const liftH = (isFin ? 0.22 : 0.16) * (1 - this.crouchBlend * 0.3);
+            const wy = groundHere + Math.sin(s * Math.PI) * liftH;
+            foot.worldPos.set(wx, wy, wz);
+            foot.pitch = -Math.sin(s * Math.PI) * 0.22;
+            foot.wasPlanted = false;
+          } else {
+            if (!this.attackStepStomped) {
+              this.attackStepStomped = true;
+              foot.plantPos.set(targetX, targetY, targetZ);
+              if (this.onFootstep && canPlayFootstep) {
+                this.onFootstep(isFin ? 1.0 : 0.84, isCrouching, false);
+              }
+            } else {
+              foot.plantPos.y = sampleFootGroundY(foot.plantPos.x, foot.plantPos.z) + LEG_BOOT_SOLE;
+              const offX = foot.plantPos.x - hipWorldX;
+              const offZ = foot.plantPos.z - hipWorldZ;
+              const offDist = Math.hypot(offX, offZ);
+              if (offDist > 0.58) {
+                const pull = 0.58 / offDist;
+                foot.plantPos.x = hipWorldX + offX * pull;
+                foot.plantPos.z = hipWorldZ + offZ * pull;
+              }
+            }
+            foot.worldPos.copy(foot.plantPos);
+            foot.liftPos.copy(foot.plantPos);
+            foot.pitch = damp(foot.pitch, 0, 18, dt);
+            foot.wasPlanted = true;
+          }
+        } else {
+          // Rear bracing foot stays planted behind to push off the lunge, sliding along leash only if stretched past max reach
+          foot.plantPos.y = sampleFootGroundY(foot.plantPos.x, foot.plantPos.z) + LEG_BOOT_SOLE;
+          const offX = foot.plantPos.x - hipWorldX;
+          const offZ = foot.plantPos.z - hipWorldZ;
+          const offDist = Math.hypot(offX, offZ);
+          const rearLeash = 0.56;
+          if (offDist > rearLeash) {
+            const pull = rearLeash / offDist;
+            foot.plantPos.x = hipWorldX + offX * pull;
+            foot.plantPos.z = hipWorldZ + offZ * pull;
+          }
+          foot.worldPos.copy(foot.plantPos);
+          foot.liftPos.copy(foot.plantPos);
+          foot.pitch = damp(foot.pitch, Math.min(0.32, offDist * 0.55), 14, dt);
+          foot.wasPlanted = true;
+        }
+      } else if (moveBlend > 0.18) {
+        foot.isStepping = false;
+        const u = (((cycle / (Math.PI * 2)) + phaseOffset) % 1 + 1) % 1;
+        const inStance = u < stanceDuty;
+
+        // Predict next landing spot ahead of the hip along actual world travel direction
+        // On lateral strafes, add subtle sagittal stagger so boots never clip while staying 100% ground-locked
+        const leadDist = contactStroke * 0.5 * THREE.MathUtils.clamp(moveBlend, 0.35, 1.0);
+        const strafeStagger = side * 0.075 * strafeFactor;
+        const targetPlantX = hipWorldX + travelDirX * leadDist + lowerFwdX * strafeStagger;
+        const targetPlantZ = hipWorldZ + travelDirZ * leadDist + lowerFwdZ * strafeStagger;
+        const targetPlantY = sampleFootGroundY(targetPlantX, targetPlantZ) + LEG_BOOT_SOLE;
+
+        if (inStance) {
+          if (!foot.wasPlanted) {
+            // Touchdown! Lock exact world coordinate on the snow and fire footstep SFX
+            foot.plantPos.set(targetPlantX, targetPlantY, targetPlantZ);
+            if (this.onFootstep && canPlayFootstep) {
+              const intensity = isCrouching ? 0.42 : THREE.MathUtils.lerp(0.62, 0.94, runRatio);
+              this.onFootstep(intensity, isCrouching, false);
+            }
+          } else {
+            // Keep planted world X/Z pinned while hugging terrain height
+            foot.plantPos.y = sampleFootGroundY(foot.plantPos.x, foot.plantPos.z) + LEG_BOOT_SOLE;
+            // Safety leash against sudden knockbacks/extreme turns so the leg never hyper-stretches
+            const offX = foot.plantPos.x - hipWorldX;
+            const offZ = foot.plantPos.z - hipWorldZ;
+            const offDist = Math.hypot(offX, offZ);
+            const maxStanceLeash = 0.56;
+            if (offDist > maxStanceLeash) {
+              const pull = maxStanceLeash / offDist;
+              foot.plantPos.x = hipWorldX + offX * pull;
+              foot.plantPos.z = hipWorldZ + offZ * pull;
+            }
+          }
+          foot.worldPos.copy(foot.plantPos);
+
+          // Natural stance foot articulation: heel-strike -> flat sole planted -> crisp toe-off push
+          const tStance = THREE.MathUtils.clamp(u / stanceDuty, 0, 1);
+          if (tStance < 0.16) {
+            foot.pitch = -0.18 * (1 - tStance / 0.16);
+          } else if (tStance > 0.68) {
+            foot.pitch = 0.40 * ((tStance - 0.68) / 0.32);
+          } else {
+            foot.pitch = 0;
+          }
+        } else {
+          if (foot.wasPlanted) {
+            // Lift-off: record exact world spot where boot pushed off the ground
+            foot.liftPos.copy(foot.plantPos);
+          }
+          const s = THREE.MathUtils.clamp((u - stanceDuty) / (1 - stanceDuty), 0, 1);
+          const hEase = s * s * (3 - 2 * s);
+          const wx = THREE.MathUtils.lerp(foot.liftPos.x, targetPlantX, hEase);
+          const wz = THREE.MathUtils.lerp(foot.liftPos.z, targetPlantZ, hEase);
+          // High, athletic running knee-drive arc (s^0.85 lifts heel crisply right after push-off)
+          const liftAmp =
+            THREE.MathUtils.lerp(0.15, 0.32, runRatio) *
+            THREE.MathUtils.lerp(1.0, 0.62, this.crouchBlend) *
+            moveBlend;
+          const arcShape = Math.sin(Math.pow(s, 0.85) * Math.PI);
+          const wy = sampleFootGroundY(wx, wz) + LEG_BOOT_SOLE + arcShape * liftAmp;
+          foot.worldPos.set(wx, wy, wz);
+
+          // Smooth ankle swing: toe push-off -> high trailing heel -> heel-strike prep
+          if (s < 0.32) {
+            foot.pitch = THREE.MathUtils.lerp(0.40, 0.10, s / 0.32);
+          } else {
+            foot.pitch = THREE.MathUtils.lerp(0.10, -0.18, (s - 0.32) / 0.68);
+          }
+        }
+        foot.wasPlanted = inStance;
+      } else {
+        // Stopping / Idle / Turn-in-place: sequential single-foot recovery steps into normal stance (zero sliding!)
+        const otherLeg = legJoints[side > 0 ? 1 : 0];
+        const stepThreshold = turningIdle ? 0.065 : 0.075;
+
+        if (!foot.isStepping) {
+          const hipDist = Math.hypot(foot.worldPos.x - hipWorldX, foot.worldPos.z - hipWorldZ);
+          const canTriggerStep =
+            (!otherFoot.isStepping &&
+              stanceErr > stepThreshold &&
+              stanceErr >= otherLeg.stanceErr - 0.002) ||
+            hipDist > 0.64;
+          if (canTriggerStep) {
+            foot.isStepping = true;
+            foot.stepStart.copy(foot.worldPos);
+            foot.stepT = 0;
+            foot.stepDur = THREE.MathUtils.clamp(0.19 + stanceErr * 0.24, 0.19, 0.30);
+            foot.stepLift = THREE.MathUtils.clamp(0.055 + stanceErr * 0.22, 0.06, 0.14);
+          }
+        }
+
+        if (foot.isStepping) {
+          foot.stepT += dt / foot.stepDur;
+          if (foot.stepT >= 1.0) {
+            foot.isStepping = false;
+            foot.stepT = 0;
+            foot.worldPos.set(idleWorldX, idleWorldY, idleWorldZ);
+            foot.plantPos.copy(foot.worldPos);
+            foot.liftPos.copy(foot.worldPos);
+            foot.pitch = 0;
+            if (this.onFootstep && canPlayFootstep) {
+              const intensity = isCrouching ? 0.24 : turningIdle ? 0.36 : 0.48;
+              this.onFootstep(intensity, isCrouching, false);
+            }
+          } else {
+            const s = THREE.MathUtils.clamp(foot.stepT, 0, 1);
+            const hEase = s * s * (3 - 2 * s);
+            const wx = THREE.MathUtils.lerp(foot.stepStart.x, idleWorldX, hEase);
+            const wz = THREE.MathUtils.lerp(foot.stepStart.z, idleWorldZ, hEase);
+            const groundYHere = sampleFootGroundY(wx, wz) + LEG_BOOT_SOLE;
+            const startAboveGround = Math.max(0, foot.stepStart.y - (sampleFootGroundY(foot.stepStart.x, foot.stepStart.z) + LEG_BOOT_SOLE));
+            const baseY = groundYHere + startAboveGround * (1 - hEase);
+            const wy = baseY + Math.sin(s * Math.PI) * foot.stepLift;
+            foot.worldPos.set(wx, wy, wz);
+            foot.pitch = -Math.sin(s * Math.PI) * 0.18;
+          }
+        } else {
+          // Stay firmly planted at world coordinate while supporting weight!
+          foot.plantPos.y = sampleFootGroundY(foot.plantPos.x, foot.plantPos.z) + LEG_BOOT_SOLE;
+          foot.worldPos.copy(foot.plantPos);
+          foot.liftPos.copy(foot.plantPos);
+          foot.pitch = damp(foot.pitch, 0, 14, dt);
+        }
+        foot.wasPlanted = true;
+      }
+
+      // Convert world ankle position into pelvis-local coordinates and solve exact 3D 2-bone IK
+      this._tmpFootLocal.copy(foot.worldPos).applyMatrix4(this._invPelvisMat);
+      // Prevent inner-thigh crossing during forward running while allowing clean staggered tactical strafes
+      const minSideClearance = THREE.MathUtils.lerp(0.035, -0.14, strafeFactor);
+      if (side > 0) {
+        this._tmpFootLocal.x = Math.max(minSideClearance, this._tmpFootLocal.x);
+      } else {
+        this._tmpFootLocal.x = Math.min(-minSideClearance, this._tmpFootLocal.x);
+      }
+
+      const dx = this._tmpFootLocal.x - side * 0.108;
+      const dy = -LEG_HIP_DROP - this._tmpFootLocal.y;
+      const dz = this._tmpFootLocal.z;
+      const ik = solveLegIK3D(dx, dy, dz, hipY);
+
+      const landHip = this.landCompression * 1.6;
+      const landKnee = this.landCompression * 2.8;
+      let finalHipX = THREE.MathUtils.lerp(ik.hipX - landHip, airHipX, this.airBlend);
+      let finalKneeX = THREE.MathUtils.lerp(ik.kneeX + landKnee, airKneeX, this.airBlend);
+      let finalHipY = hipY;
+      let finalHipZ = THREE.MathUtils.lerp(ik.hipZ, side * 0.04, this.airBlend);
+      const ankleFlat = THREE.MathUtils.lerp(1.0, 0.45, this.airBlend);
+      let finalAnkleX = -(finalHipX + finalKneeX) * ankleFlat + foot.pitch * (1 - this.airBlend);
+      let finalAnkleZ = -finalHipZ * (1 - this.airBlend);
+
+      // Layer Samurai Lunge-Dash leg kinematics:
+      // - Pull foot (front/lower foot at dash start) claws under to pull Santa forward, then trails nearly straight back!
+      // - Swing foot (rear foot at dash start) whips explosively forward, knee deeply bent & tucked close to body!
+      if (this.dashBlend > 0.005) {
+        const legIdx = side > 0 ? 0 : 1;
+        const isPullLeg = legIdx === this.dashPullFootIdx;
+        const dp = isDashing ? THREE.MathUtils.clamp(dashProgress, 0, 1) : 1.0;
+        const qBez = (a, b, c, t) => {
+          const u = 1 - t;
+          return u * u * a + 2 * u * t * b + t * t * c;
+        };
+
+        let dHipX;
+        let dKneeX;
+        let dHipZ;
+        let dAnkleX;
+
+        if (isPullLeg) {
+          // Pull-launch under hip -> full nearly-straight trailing samurai leg behind!
+          const tPull = easeOutQuart(THREE.MathUtils.clamp(dp / 0.72, 0, 1));
+          dHipX = qBez(this.dashStartHipX[legIdx], 0.24, 0.78, tPull);
+          dKneeX = qBez(this.dashStartKneeX[legIdx], 0.58, 0.14, tPull);
+          dHipZ = THREE.MathUtils.lerp(this.dashStartHipZ[legIdx], side * 0.05, tPull);
+          dAnkleX = THREE.MathUtils.lerp(0.15, 0.44, tPull);
+        } else {
+          // Explosive forward whip -> knee driven high forward, deeply bent & tucked close to the body!
+          const tSwing = easeOutQuart(THREE.MathUtils.clamp(dp / 0.68, 0, 1));
+          dHipX = qBez(this.dashStartHipX[legIdx], -0.68, -1.32, tSwing);
+          dKneeX = qBez(this.dashStartKneeX[legIdx], 1.55, 1.76, tSwing);
+          dHipZ = THREE.MathUtils.lerp(this.dashStartHipZ[legIdx], side * 0.07, tSwing);
+          dAnkleX = -(dHipX + dKneeX) * 0.65 - 0.14;
+        }
+
+        const dashLegW = isDashing ? 1.0 : this.dashBlend;
+        finalHipX = THREE.MathUtils.lerp(finalHipX, dHipX, dashLegW);
+        finalKneeX = THREE.MathUtils.lerp(finalKneeX, dKneeX, dashLegW);
+        finalHipY = THREE.MathUtils.lerp(finalHipY, 0, dashLegW);
+        finalHipZ = THREE.MathUtils.lerp(finalHipZ, dHipZ, dashLegW);
+        finalAnkleX = THREE.MathUtils.lerp(finalAnkleX, dAnkleX, dashLegW);
+        finalAnkleZ = THREE.MathUtils.lerp(finalAnkleZ, -dHipZ * 0.6, dashLegW);
+      }
+
+      hip.rotation.x = finalHipX;
+      knee.rotation.x = finalKneeX;
+      hip.rotation.y = finalHipY;
+      hip.rotation.z = finalHipZ;
+      ankle.rotation.x = finalAnkleX;
+      ankle.rotation.z = finalAnkleZ;
+    }
 
     // Layer dangling/struggling kicks (Grabbed) & splayed flying ragdoll pose (Thrown) onto legs
     const ragdollLegW = Math.max(this.grabbedBlend, this.thrownBlend);
@@ -2032,24 +2754,23 @@ export class SantaCharacterModel {
     // =========================================================================
     // ARMS, U-HANDGUARD SWORD CANE & TELEKINESIS LEFT-HAND CASTING
     // =========================================================================
-    const armSwing = sinC * THREE.MathUtils.lerp(0.36, 0.72, this.sprintBlend) * activeMove;
+    // Contra-lateral arm swing scaled with running speed for non-two-handed modes
+    const armSwing = cosC * THREE.MathUtils.lerp(0.38, 0.74, Math.max(this.sprintBlend, runRatio * 0.85)) * activeMove;
+    const weightWave = -Math.cos((gaitU - stanceDuty * 0.5) * Math.PI * 4 - 0.65);
+    const runCarryActive = activeMove * runRatio * (1 - this.airBlend);
 
-    // 1. One-handed sword carry (held from the U-handguard, blade trailing sleekly down/back)
-    const rShCarryX =
-      0.16 -
-      aimPitch * 0.12 +
-      this.sprintBlend * 0.24 * activeMove +
-      armSwing * 0.32 -
-      this.crouchBlend * 0.28 -
-      this.airBlend * 0.18;
-    const rShCarryY = -0.16 - this.sprintBlend * 0.14 * activeMove;
-    const rShCarryZ = -0.26 - this.crouchBlend * 0.10 - this.sprintBlend * 0.08 * activeMove;
-    const rElbCarryX = -0.34 - this.crouchBlend * 0.24 - this.sprintBlend * 0.16 * activeMove;
+    // Keep shoulder strictly anchored (no vertical shoulder translation)
+    this.rightShoulder.position.y = 0.23;
 
-    const swCarryX =
-      THREE.MathUtils.lerp(4.22, 4.56, this.crouchBlend) - this.sprintBlend * 0.14 * activeMove;
-    const swCarryY = 0.28;
-    const swCarryZ = 0.34 + this.sprintBlend * 0.12 * activeMove;
+    // 1. Base right/left carry fallbacks (used as blend baseline when transitioning out of two-handed Mode 1 carry)
+    const rShCarryX = -0.46 - this.crouchBlend * 0.14;
+    const rShCarryY = 0.18;
+    const rShCarryZ = -0.18;
+    const rElbCarryX = -1.65;
+
+    const swCarryX = 2.08;
+    const swCarryY = 0.0;
+    const swCarryZ = 0.0;
 
     // 2. RMB Parry / Guard stance (blade held cleanly UP & FORWARD, parry snaps crisply across center)
     const parrySnap = this.parryBlend;
@@ -2071,11 +2792,20 @@ export class SantaCharacterModel {
     let swY = THREE.MathUtils.lerp(swCarryY, swGuardY, this.guardBlend);
     let swZ = THREE.MathUtils.lerp(swCarryZ, swGuardZ, this.guardBlend);
 
-    // Left arm: Free swing -> Guard balance -> Telekinesis extended palm!
-    const lShCarryX = -0.20 - armSwing * 0.78 - this.crouchBlend * 0.18 - this.airBlend * 0.35;
+    // Left arm baseline for Staff / non-two-handed carry -> Guard balance
+    const lShCarryX =
+      -0.06 -
+      (pelvisRunLean + this.runLeanPitch) * 0.45 +
+      armSwing * 0.78 -
+      this.crouchBlend * 0.18 -
+      this.airBlend * 0.35;
     const lShCarryY = 0.06 * (1 - activeMove);
-    const lShCarryZ = 0.16 + this.crouchBlend * 0.08;
-    const lElbCarryX = -0.44 - Math.max(0, armSwing) * 0.48 - this.sprintBlend * 0.52 * activeMove;
+    const lShCarryZ = 0.13 + this.crouchBlend * 0.06;
+    const lElbCarryX =
+      -0.26 -
+      runRatio * 0.22 * activeMove -
+      Math.max(0, -armSwing) * 0.46 -
+      this.sprintBlend * 0.52 * activeMove;
 
     const lShGuardX = -0.96 - aimPitch * 0.32;
     const lShGuardY = -0.38;
@@ -2209,22 +2939,7 @@ export class SantaCharacterModel {
     lShZ = THREE.MathUtils.lerp(lShZ, lShStaffZ, this.staffBlend);
     lElbX = THREE.MathUtils.lerp(lElbX, lElbStaffX, this.staffBlend);
 
-    // 4. Layer 4-hit Mode 1 Slash Combo over arms & sword
-    if (slash) {
-      rShX = THREE.MathUtils.lerp(rShX, slash.rShX, slashW);
-      rShY = THREE.MathUtils.lerp(rShY, slash.rShY, slashW);
-      rShZ = THREE.MathUtils.lerp(rShZ, slash.rShZ, slashW);
-      rElbX = THREE.MathUtils.lerp(rElbX, slash.rElbX, slashW);
-
-      lShX = THREE.MathUtils.lerp(lShX, slash.lShX, slashW);
-      lShY = THREE.MathUtils.lerp(lShY, slash.lShY, slashW);
-      lShZ = THREE.MathUtils.lerp(lShZ, slash.lShZ, slashW);
-      lElbX = THREE.MathUtils.lerp(lElbX, slash.lElbX, slashW);
-
-      swX = THREE.MathUtils.lerp(swX, slash.swX, slashW);
-      swY = THREE.MathUtils.lerp(swY, slash.swY, slashW);
-      swZ = THREE.MathUtils.lerp(swZ, slash.swZ, slashW);
-    }
+    // 4. Layer 3-hit Mode 1 Two-Handed Slash Combo (applied via exact 2-bone IK in step 6 below)
 
     // 5. Layer helpless flailing arms when Grabbed or Hurled through the air by Grinch!
     const ragdollArmW = Math.max(this.grabbedBlend, this.thrownBlend);
@@ -2241,18 +2956,149 @@ export class SantaCharacterModel {
       lElbX = THREE.MathUtils.lerp(lElbX, -0.52, ragdollArmW);
     }
 
-    this.rightShoulder.rotation.set(rShX, rShY, rShZ);
-    this.rightElbow.rotation.x = rElbX;
+    // 6. Mode 1 Two-Handed Upright Carry (slightly right of right shoulder!) + Two-Handed Slash IK:
+    //    Both hands stay locked onto the sword hilt via 2-bone Arm IK across stance, running, AND all 3 combo swings!
+    const twoHandSlashW = slash ? slashW * (1 - ragdollArmW) : 0;
+    const twoHandCarryW =
+      (1 - this.guardBlend) *
+      (1 - slashW) *
+      (1 - this.rifleBlend) *
+      (1 - this.hookBlend) *
+      (1 - this.staffBlend) *
+      (1 - ragdollArmW);
+    const twoHandTotalW = Math.min(1, twoHandCarryW + twoHandSlashW);
 
-    this.leftShoulder.rotation.set(lShX, lShY, lShZ);
-    this.leftElbow.rotation.x = lElbX;
+    if (twoHandTotalW > 0.0005) {
+      // Update spine/chest world transform so world-upright carry & chest-space slash axes resolve accurately
+      this.root.updateMatrixWorld(true);
+      this.chestGroup.getWorldQuaternion(this._chestWorldQuat);
+      this._invChestWorldQuat.copy(this._chestWorldQuat).invert();
+
+      const palmForeLen = ARM_FORE_LEN + 0.03;
+
+      // A. Compute Two-Handed Upright Carry target (slightly to the right of Santa's right shoulder!)
+      const steadyYaw = state.torsoYaw ?? (lowerYaw + clampedWaistYaw);
+      const fwdX = Math.sin(steadyYaw);
+      const fwdZ = Math.cos(steadyYaw);
+      const rightX = -fwdZ;
+      const rightZ = fwdX;
+      const subtleNod = weightWave * 0.015 * runCarryActive;
+      this._carryUpWorld
+        .set(
+          fwdX * (0.075 + subtleNod) + rightX * 0.035,
+          1.0,
+          fwdZ * (0.075 + subtleNod) + rightZ * 0.035
+        )
+        .normalize();
+      this._carryFwdWorld.set(fwdX, 0, fwdZ);
+      this._carryFwdWorld
+        .addScaledVector(this._carryUpWorld, -this._carryFwdWorld.dot(this._carryUpWorld))
+        .normalize();
+      this._carryLeftWorld.crossVectors(this._carryUpWorld, this._carryFwdWorld).normalize();
+      this._carryFwdWorld.crossVectors(this._carryLeftWorld, this._carryUpWorld).normalize();
+      this._carryBasisMat.makeBasis(
+        this._carryLeftWorld,
+        this._carryUpWorld,
+        this._carryFwdWorld
+      );
+      this._carryWorldQuat.setFromRotationMatrix(this._carryBasisMat);
+
+      this._carryUpChest.copy(this._carryUpWorld).applyQuaternion(this._invChestWorldQuat).normalize();
+
+      const torsoLeanComp = (pelvisRunLean + this.runLeanPitch) * 0.04;
+      const hiltBobY =
+        Math.sin(this.breathTime * 2.1) * 0.006 * (1 - activeMove) +
+        weightWave * 0.022 * runCarryActive;
+      // With chest bladed -22° in stance, (-0.205, 0.115, 0.215) places the upright sword cleanly RIGHT of right shoulder!
+      this._carryRightTarget.set(
+        -0.205,
+        0.115 - this.crouchBlend * 0.025 + hiltBobY,
+        0.215 - torsoLeanComp
+      );
+      this._carryLeftTarget
+        .copy(this._carryRightTarget)
+        .addScaledVector(this._carryUpChest, -0.08);
+
+      // B. If attacking, compute Two-Handed Slash target & blade quaternion in world space and blend smoothly!
+      if (twoHandSlashW > 0.0005 && slash) {
+        this._slashBladeChest.set(slash.bx, slash.by, slash.bz).normalize();
+        this._slashGuardChest.set(slash.gx, slash.gy, slash.gz);
+        this._slashGuardChest
+          .addScaledVector(
+            this._slashBladeChest,
+            -this._slashGuardChest.dot(this._slashBladeChest)
+          );
+        if (this._slashGuardChest.lengthSq() < 1e-6) this._slashGuardChest.set(0, 0, 1);
+        else this._slashGuardChest.normalize();
+        this._slashLeftChest.crossVectors(this._slashBladeChest, this._slashGuardChest).normalize();
+        this._slashGuardChest.crossVectors(this._slashLeftChest, this._slashBladeChest).normalize();
+        this._slashBasisMat.makeBasis(
+          this._slashLeftChest,
+          this._slashBladeChest,
+          this._slashGuardChest
+        );
+        this._slashChestQuat.setFromRotationMatrix(this._slashBasisMat);
+        this._slashWorldQuat.copy(this._chestWorldQuat).multiply(this._slashChestQuat);
+
+        this._slashRightTarget.set(slash.hx, slash.hy, slash.hz);
+
+        const slashMix = twoHandSlashW / twoHandTotalW;
+        this._carryRightTarget.lerp(this._slashRightTarget, slashMix);
+        this._carryWorldQuat.slerp(this._slashWorldQuat, slashMix);
+
+        // Recompute left palm target along the exact blended blade axis so both hands stay glued even mid-transition!
+        this._carryUpWorld.set(0, 1, 0).applyQuaternion(this._carryWorldQuat).normalize();
+        this._carryUpChest.copy(this._carryUpWorld).applyQuaternion(this._invChestWorldQuat).normalize();
+        this._carryLeftTarget
+          .copy(this._carryRightTarget)
+          .addScaledVector(this._carryUpChest, -0.08);
+      }
+
+      const ikRElb = solveArmIK3D(
+        this.rightShoulder.position,
+        this._carryRightTarget,
+        this._carryRightPole,
+        this._ikRightQuat,
+        palmForeLen
+      );
+      const ikLElb = solveArmIK3D(
+        this.leftShoulder.position,
+        this._carryLeftTarget,
+        this._carryLeftPole,
+        this._ikLeftQuat,
+        palmForeLen
+      );
+
+      if (twoHandTotalW >= 0.9995) {
+        this.rightShoulder.quaternion.copy(this._ikRightQuat);
+        this.rightElbow.rotation.x = ikRElb;
+        this.leftShoulder.quaternion.copy(this._ikLeftQuat);
+        this.leftElbow.rotation.x = ikLElb;
+      } else {
+        this._tmpArmEuler.set(rShX, rShY, rShZ, 'XYZ');
+        this._baseRightArmQuat.setFromEuler(this._tmpArmEuler);
+        this.rightShoulder.quaternion.copy(this._baseRightArmQuat).slerp(this._ikRightQuat, twoHandTotalW);
+        this.rightElbow.rotation.x = THREE.MathUtils.lerp(rElbX, ikRElb, twoHandTotalW);
+
+        this._tmpArmEuler.set(lShX, lShY, lShZ, 'XYZ');
+        this._baseLeftArmQuat.setFromEuler(this._tmpArmEuler);
+        this.leftShoulder.quaternion.copy(this._baseLeftArmQuat).slerp(this._ikLeftQuat, twoHandTotalW);
+        this.leftElbow.rotation.x = THREE.MathUtils.lerp(lElbX, ikLElb, twoHandTotalW);
+      }
+    } else {
+      this.rightShoulder.rotation.set(rShX, rShY, rShZ);
+      this.rightElbow.rotation.x = rElbX;
+
+      this.leftShoulder.rotation.set(lShX, lShY, lShZ);
+      this.leftElbow.rotation.x = lElbX;
+    }
 
     // Dynamically elongate staff slightly in Mode 3 so the Gandalf 'U' crook towers clearly above Santa's head
     const staffScaleY = THREE.MathUtils.lerp(1.0, 1.32, this.staffBlend);
     this.sword.group.scale.set(1.0, staffScaleY, 1.0);
 
     // Anchor exact grip point on the cane directly into Santa's gloved palm:
-    // - Mode 1 (Sword): gripY = 0.0 (inside 'U' handguard)
+    // - Mode 1 (Sword): gripY = +0.045 in two-handed carry & slashes so left palm locks 8cm below on lower hilt!
     // - Hook (F):       gripY = 1.06 (held from the pointy end -> 'U' hook aims forward!)
     // - Mode 3 (Staff): gripY = 0.78 (held from lower middle -> 'U' towers above head!)
     const activeGripY = this.hookBlend * 1.06 + this.staffBlend * (0.78 * staffScaleY);
@@ -2264,7 +3110,7 @@ export class SantaCharacterModel {
     const anchorPosY = -0.04 - this._tmpGripVec.y;
     const anchorPosZ = 0.02 - this._tmpGripVec.z;
 
-    // Sync upper skeleton world matrices BEFORE aligning the Rifle in world space and updating cloth
+    // Sync upper skeleton world matrices BEFORE aligning world-locked Sword Carry/Slash or Candy Rifle
     this.root.updateMatrixWorld(true);
 
     const rifleAimW = this.rifleBlend * (1.0 - ragdollArmW);
@@ -2308,6 +3154,28 @@ export class SantaCharacterModel {
         THREE.MathUtils.lerp(anchorPosX, riflePosX, rifleAimW),
         THREE.MathUtils.lerp(anchorPosY, riflePosY, rifleAimW),
         THREE.MathUtils.lerp(anchorPosZ, riflePosZ, rifleAimW)
+      );
+    } else if (twoHandTotalW > 0.0005) {
+      // Lock Mode 1 two-handed sword (both upright right-of-shoulder stance AND sweeping two-handed combo slashes)
+      this.rightHand.getWorldQuaternion(this._rifleParentQuat);
+      this._carryLocalQuat.copy(this._rifleParentQuat).invert().multiply(this._carryWorldQuat);
+
+      if (twoHandTotalW >= 0.9995) {
+        this.sword.group.quaternion.copy(this._carryLocalQuat);
+      } else {
+        this.sword.group.quaternion.copy(this._baseSwordQuat).slerp(this._carryLocalQuat, twoHandTotalW);
+      }
+
+      // Place upper grip (y = +0.045) in right glove so left glove (8cm below at y = -0.035) wraps cleanly around lower hilt
+      this._carryGripVec.set(0, 0.045, 0).applyQuaternion(this._carryLocalQuat);
+      const carryPosX = 0 - this._carryGripVec.x;
+      const carryPosY = -0.03 - this._carryGripVec.y;
+      const carryPosZ = 0.01 - this._carryGripVec.z;
+
+      this.sword.group.position.set(
+        THREE.MathUtils.lerp(anchorPosX, carryPosX, twoHandTotalW),
+        THREE.MathUtils.lerp(anchorPosY, carryPosY, twoHandTotalW),
+        THREE.MathUtils.lerp(anchorPosZ, carryPosZ, twoHandTotalW)
       );
     } else {
       this.sword.group.quaternion.copy(this._baseSwordQuat);

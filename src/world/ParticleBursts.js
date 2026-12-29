@@ -500,7 +500,7 @@ export class ParticleBursts {
         life: isFinisher ? 0.18 : 0.12
       });
 
-      const swingAngles = { 1: -0.48, 2: 0.48, 3: -1.06, 4: -0.62 };
+      const swingAngles = { 1: -0.48, 2: 0.48, 3: -0.62 };
       const slashColor = isFinisher ? 0xff9254 : isKill ? 0xffd680 : 0xffd9b0;
       this.spawnSlashFlash(origin, {
         colorHex: slashColor,
@@ -510,7 +510,7 @@ export class ParticleBursts {
         life: isFinisher ? 0.19 : 0.13
       });
 
-      // Finisher step 4 adds a blazing cross X-cleave streak + wide shock ring!
+      // Finisher step 3 adds a blazing cross X-cleave streak + wide shock ring!
       if (isFinisher) {
         this.spawnSlashFlash(origin, {
           colorHex: 0xfff4d4,

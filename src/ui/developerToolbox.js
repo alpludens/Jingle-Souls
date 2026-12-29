@@ -363,6 +363,39 @@ export function initDeveloperToolbox(app) {
     if (shouldApply(['logo_variant', 'logo_frame', 'logo_size', 'logo_glow'])) {
       applyGameLogoToDom(state);
     }
+
+    if (
+      app.postProcessing &&
+      shouldApply([
+        'shader_bloomEnabled',
+        'shader_bloomStrength',
+        'shader_chromaticEnabled',
+        'shader_chromaticStrength',
+        'shader_ditherEnabled',
+        'shader_ditherStrength'
+      ])
+    ) {
+      const shaderPatch = {
+        bloomEnabled: Boolean(state.shader_bloomEnabled),
+        bloomStrength: Number(state.shader_bloomStrength),
+        chromaticEnabled: Boolean(state.shader_chromaticEnabled),
+        chromaticStrength: Number(state.shader_chromaticStrength),
+        ditherEnabled: Boolean(state.shader_ditherEnabled),
+        ditherStrength: Number(state.shader_ditherStrength)
+      };
+      Object.assign(app.settings, shaderPatch);
+      app.postProcessing.updateConfig(shaderPatch);
+      app.hud?.syncShaderControls?.(shaderPatch);
+    }
+
+    if (state.gfx_resolutionScale !== undefined && shouldApply(['gfx_resolutionScale'])) {
+      app.setResolutionScale?.(state.gfx_resolutionScale);
+      app.hud?.syncGraphicsControls?.({ resolutionScale: state.gfx_resolutionScale });
+    }
+    if (state.gfx_shadowQuality !== undefined && shouldApply(['gfx_shadowQuality'])) {
+      app.setShadowQuality?.(state.gfx_shadowQuality);
+      app.hud?.syncGraphicsControls?.({ shadowQuality: state.gfx_shadowQuality });
+    }
   }
 
   function getSelectedLogoConcept(variantId) {
@@ -1313,6 +1346,215 @@ export function initDeveloperToolbox(app) {
       }
     },
 
+    {
+      id: 'shaders',
+      category: 'visuals',
+      title: 'Shader & Post-FX',
+      subtitle: 'Bloom, Chromatic Aberration ve Bayer 4×4 Retro Dither',
+      icon: ICONS.sparkles,
+      keys: [
+        'shader_bloomEnabled',
+        'shader_bloomStrength',
+        'shader_chromaticEnabled',
+        'shader_chromaticStrength',
+        'shader_ditherEnabled',
+        'shader_ditherStrength',
+        'gfx_resolutionScale',
+        'gfx_shadowQuality'
+      ],
+      init(container, api) {
+        container.innerHTML = `
+          <div class="dev-toolbox-body">
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Bloom (Işık Parlaması)', ICONS.sun)}
+              ${buildCheckboxRow({
+                id: 'dtb-sh-bloom-on',
+                label: 'Bloom Aktif',
+                icon: ICONS.sparkles,
+                checked: liveMath.shader_bloomEnabled
+              })}
+              ${buildSliderRow({
+                id: 'dtb-sh-bloom-str',
+                label: 'Bloom Yoğunluğu',
+                icon: ICONS.sun,
+                min: 0.05,
+                max: 1.5,
+                step: 0.01,
+                value: liveMath.shader_bloomStrength,
+                format: (v) => `${Math.round(v * 100)}%`
+              })}
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Chromatic Aberration', ICONS.layers)}
+              ${buildCheckboxRow({
+                id: 'dtb-sh-ca-on',
+                label: 'Chromatic Aberration Aktif',
+                icon: ICONS.eye,
+                checked: liveMath.shader_chromaticEnabled
+              })}
+              ${buildSliderRow({
+                id: 'dtb-sh-ca-str',
+                label: 'Ayrışma Yoğunluğu',
+                icon: ICONS.layers,
+                min: 0.05,
+                max: 1.5,
+                step: 0.01,
+                value: liveMath.shader_chromaticStrength,
+                format: (v) => `${Math.round(v * 100)}%`
+              })}
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Dither (Bayer 4×4 Retro)', ICONS.box)}
+              ${buildCheckboxRow({
+                id: 'dtb-sh-dither-on',
+                label: 'Retro Bayer Dither Aktif',
+                icon: ICONS.box,
+                checked: liveMath.shader_ditherEnabled
+              })}
+              ${buildSliderRow({
+                id: 'dtb-sh-dither-str',
+                label: 'Retro Doku Yoğunluğu',
+                icon: ICONS.sliders,
+                min: 0.1,
+                max: 1.0,
+                step: 0.01,
+                value: liveMath.shader_ditherStrength,
+                format: (v) => `${Math.round(v * 100)}%`
+              })}
+            </div>
+
+            <div class="dev-toolbox-section">
+              ${buildSectionHeader('Performans & Kalite', ICONS.gauge)}
+              <div class="dev-toolbox-row">
+                <div class="dev-toolbox-label-group">
+                  <span class="dev-toolbox-label">
+                    <span class="dev-toolbox-opt-icon">${ICONS.maximize}</span>
+                    <span>Çözünürlük Ölçeği (DPR)</span>
+                  </span>
+                  <span class="dev-toolbox-value-tag" id="dtb-gfx-res-val">${Number(liveMath.gfx_resolutionScale).toFixed(2)}x</span>
+                </div>
+                <div class="dev-toolbox-action-row">
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-res="0.85">0.85x</button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-res="1.25">1.25x</button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-res="1.5">1.5x</button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-res="2">2.0x</button>
+                </div>
+              </div>
+              <div class="dev-toolbox-row">
+                <div class="dev-toolbox-label-group">
+                  <span class="dev-toolbox-label">
+                    <span class="dev-toolbox-opt-icon">${ICONS.layers}</span>
+                    <span>Gölge Haritası</span>
+                  </span>
+                  <span class="dev-toolbox-value-tag" id="dtb-gfx-shd-val">${liveMath.gfx_shadowQuality}</span>
+                </div>
+                <div class="dev-toolbox-action-row">
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-shd="low">512</button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-shd="medium">1024</button>
+                  <button type="button" class="dev-toolbox-btn btn-secondary" data-dtb-shd="high">2048</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          ${buildDetailFooterHTML()}
+        `;
+
+        const bloomCb = container.querySelector('#dtb-sh-bloom-on');
+        const caCb = container.querySelector('#dtb-sh-ca-on');
+        const ditherCb = container.querySelector('#dtb-sh-dither-on');
+
+        const syncBloomStr = wireSlider(container, {
+          id: 'dtb-sh-bloom-str',
+          key: 'shader_bloomStrength',
+          format: (v) => `${Math.round(v * 100)}%`,
+          onChange: () => applyLiveMathToGame(liveMath, ['shader_bloomStrength']),
+          onDirtyChange: api.refreshDirtyIndicators
+        });
+        const syncCaStr = wireSlider(container, {
+          id: 'dtb-sh-ca-str',
+          key: 'shader_chromaticStrength',
+          format: (v) => `${Math.round(v * 100)}%`,
+          onChange: () => applyLiveMathToGame(liveMath, ['shader_chromaticStrength']),
+          onDirtyChange: api.refreshDirtyIndicators
+        });
+        const syncDitherStr = wireSlider(container, {
+          id: 'dtb-sh-dither-str',
+          key: 'shader_ditherStrength',
+          format: (v) => `${Math.round(v * 100)}%`,
+          onChange: () => applyLiveMathToGame(liveMath, ['shader_ditherStrength']),
+          onDirtyChange: api.refreshDirtyIndicators
+        });
+
+        bloomCb?.addEventListener('change', () => {
+          liveMath.shader_bloomEnabled = Boolean(bloomCb.checked);
+          applyLiveMathToGame(liveMath, ['shader_bloomEnabled']);
+          api.refreshDirtyIndicators();
+        });
+        caCb?.addEventListener('change', () => {
+          liveMath.shader_chromaticEnabled = Boolean(caCb.checked);
+          applyLiveMathToGame(liveMath, ['shader_chromaticEnabled']);
+          api.refreshDirtyIndicators();
+        });
+        ditherCb?.addEventListener('change', () => {
+          liveMath.shader_ditherEnabled = Boolean(ditherCb.checked);
+          applyLiveMathToGame(liveMath, ['shader_ditherEnabled']);
+          api.refreshDirtyIndicators();
+        });
+
+        const resBtns = Array.from(container.querySelectorAll('[data-dtb-res]'));
+        const resValEl = container.querySelector('#dtb-gfx-res-val');
+        const shdBtns = Array.from(container.querySelectorAll('[data-dtb-shd]'));
+        const shdValEl = container.querySelector('#dtb-gfx-shd-val');
+
+        const syncPerfButtons = () => {
+          const curRes = Number(liveMath.gfx_resolutionScale) || 1.25;
+          if (resValEl) resValEl.textContent = `${curRes.toFixed(2).replace(/\.00$/, '.0')}x`;
+          for (const b of resBtns) {
+            const v = parseFloat(b.dataset.dtbRes);
+            b.classList.toggle('is-active-mode', Math.abs(v - curRes) < 0.02);
+          }
+          const curShd = liveMath.gfx_shadowQuality || 'medium';
+          const shdLabels = { low: '512', medium: '1024', high: '2048' };
+          if (shdValEl) shdValEl.textContent = shdLabels[curShd] || '1024';
+          for (const b of shdBtns) {
+            b.classList.toggle('is-active-mode', b.dataset.dtbShd === curShd);
+          }
+        };
+        syncPerfButtons();
+
+        for (const b of resBtns) {
+          b.addEventListener('click', () => {
+            liveMath.gfx_resolutionScale = parseFloat(b.dataset.dtbRes);
+            applyLiveMathToGame(liveMath, ['gfx_resolutionScale']);
+            syncPerfButtons();
+            api.refreshDirtyIndicators();
+          });
+        }
+        for (const b of shdBtns) {
+          b.addEventListener('click', () => {
+            liveMath.gfx_shadowQuality = b.dataset.dtbShd;
+            applyLiveMathToGame(liveMath, ['gfx_shadowQuality']);
+            syncPerfButtons();
+            api.refreshDirtyIndicators();
+          });
+        }
+
+        api.wireDetailFooter(container, this);
+
+        return () => {
+          if (bloomCb) bloomCb.checked = Boolean(liveMath.shader_bloomEnabled);
+          if (caCb) caCb.checked = Boolean(liveMath.shader_chromaticEnabled);
+          if (ditherCb) ditherCb.checked = Boolean(liveMath.shader_ditherEnabled);
+          syncBloomStr?.(liveMath.shader_bloomStrength);
+          syncCaStr?.(liveMath.shader_chromaticStrength);
+          syncDitherStr?.(liveMath.shader_ditherStrength);
+          syncPerfButtons();
+        };
+      }
+    },
+
     // ── SES ───────────────────────────────────────────────────────────────────
     {
       id: 'music',
@@ -1523,9 +1765,9 @@ export function initDeveloperToolbox(app) {
             items: [
               {
                 id: 'slash',
-                label: 'Kılıç Kombo 1-4',
+                label: 'Kılıç Kombo 1-3',
                 run: (a) => {
-                  comboPreview = (comboPreview % 4) + 1;
+                  comboPreview = (comboPreview % 3) + 1;
                   a.playSlash(comboPreview);
                   return `Kılıç Savurma #${comboPreview}`;
                 }
@@ -1559,7 +1801,7 @@ export function initDeveloperToolbox(app) {
                 id: 'hit_finisher',
                 label: 'Ağır Finisher',
                 run: (a) => {
-                  a.playHit(1.3, { kind: 'sword', comboStep: 4, isFinisher: true });
+                  a.playHit(1.3, { kind: 'sword', comboStep: 3, isFinisher: true });
                   return 'Ağır Finisher Darbe';
                 }
               },

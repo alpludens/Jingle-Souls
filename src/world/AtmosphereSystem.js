@@ -125,10 +125,13 @@ export class AtmosphereSystem {
     this.scene.add(this.hemiLight);
 
     // 2. Crisp winter moon directional shadow key (clean silhouette shadows without washing out contrast)
+    const SHADOW_SIZES = { low: 512, medium: 1024, high: 2048 };
+    this.shadowQuality = options.shadowQuality in SHADOW_SIZES ? options.shadowQuality : 'medium';
+    this._shadowMapSize = SHADOW_SIZES[this.shadowQuality];
     this.keyLight = new THREE.DirectionalLight(0xc2deff, 0.90);
     this.keyLightOffset = new THREE.Vector3(28, 40, 20);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.mapSize.set(this._shadowMapSize, this._shadowMapSize);
     this.keyLight.shadow.camera.near = 4;
     this.keyLight.shadow.camera.far = 120;
     const shadowRadius = 28;
@@ -186,12 +189,11 @@ export class AtmosphereSystem {
       }
     }
 
-    // 4B. Cliff-Edge (+Z Open Precipice) Localized Aurora Uplight Pools spilling onto the cliff rim & south arena!
+    // 4B. Cliff-Edge (+Z Open Precipice) Localized Aurora Uplight Pools (2 balanced pools for faster PBR shading!)
     this.auroraCliffLights = [];
     const cliffLightDefs = [
-      { angle: 0.14 * Math.PI, height: 3.1, outOffset: 2.6, baseIntensity: 62, distance: 34, decay: 1.40, phase: 0.2, hueBias: 0.28 },
-      { angle: 0.50 * Math.PI, height: 3.2, outOffset: 2.4, baseIntensity: 88, distance: 38, decay: 1.38, phase: 2.1, hueBias: 0.0 },
-      { angle: 0.82 * Math.PI, height: 3.1, outOffset: 2.3, baseIntensity: 78, distance: 36, decay: 1.38, phase: 4.0, hueBias: 0.55 }
+      { angle: 0.28 * Math.PI, height: 3.2, outOffset: 2.5, baseIntensity: 102, distance: 38, decay: 1.38, phase: 0.4, hueBias: 0.15 },
+      { angle: 0.72 * Math.PI, height: 3.2, outOffset: 2.4, baseIntensity: 106, distance: 38, decay: 1.38, phase: 3.1, hueBias: 0.50 }
     ];
     for (const cl of cliffLightDefs) {
       const edgeR = this.arena?.getBoundaryRadiusAt ? this.arena.getBoundaryRadiusAt(cl.angle) : arenaR;
@@ -467,6 +469,21 @@ export class AtmosphereSystem {
     }
   }
 
+  setShadowQuality(quality) {
+    const SHADOW_SIZES = { low: 512, medium: 1024, high: 2048 };
+    const normalized = quality in SHADOW_SIZES ? quality : 'medium';
+    const nextSize = SHADOW_SIZES[normalized];
+    this.shadowQuality = normalized;
+    if (this._shadowMapSize === nextSize) return;
+    this._shadowMapSize = nextSize;
+    this.keyLight.shadow.mapSize.set(nextSize, nextSize);
+    if (this.keyLight.shadow.map) {
+      this.keyLight.shadow.map.dispose();
+      this.keyLight.shadow.map = null;
+    }
+    this.keyLight.shadow.needsUpdate = true;
+  }
+
   update(playerPosition, elapsedTime, dt) {
     // 1. Update Aurora shader time uniform (pure GPU — zero CPU cost!)
     for (const u of this.auroraUniforms) {
@@ -479,7 +496,7 @@ export class AtmosphereSystem {
     }
 
     // 3. Snap directional shadow camera to texel grid around player (clamped Y >= -4 so shadows stay stable while falling)
-    const texelSize = (28 * 2) / 2048;
+    const texelSize = (28 * 2) / this._shadowMapSize;
     const clampedY = Math.max(-4, playerPosition.y);
     const snappedX = Math.floor(playerPosition.x / texelSize) * texelSize;
     const snappedY = Math.floor(clampedY / texelSize) * texelSize;

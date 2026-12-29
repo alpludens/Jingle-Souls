@@ -801,15 +801,13 @@ export class SoundEffectsSystem {
   // SEKIRO SWORD COMBAT: SLASH, PARRY GUARD, ICONIC STEEL DEFLECT, HITS, KILLS
   // ==========================================================================
   playSlash(comboStep = 1) {
-    const isFinisher = comboStep === 4;
+    const isFinisher = comboStep === 3;
     const key = isFinisher
       ? 'slash_finisher'
-      : comboStep === 3
-        ? 'slash_3'
-        : comboStep === 2
-          ? 'slash_2'
-          : 'slash_1';
-    const baseRate = isFinisher ? 0.96 : comboStep === 3 ? 1.05 : comboStep === 2 ? 1.02 : 0.98;
+      : comboStep === 2
+        ? 'slash_2'
+        : 'slash_1';
+    const baseRate = isFinisher ? 0.96 : comboStep === 2 ? 1.03 : 0.98;
 
     this._playSample(key, {
       gain: isFinisher ? 0.72 : 0.52,
@@ -850,8 +848,8 @@ export class SoundEffectsSystem {
   // Layered visceral Souls/Sekiro impact router
   playHit(intensity = 1.0, meta = {}) {
     const kind = meta.kind ?? 'generic';
-    const comboStep = meta.comboStep ?? (meta.isFinisher ? 4 : 1);
-    const isFinisher = Boolean(meta.isFinisher || comboStep === 4);
+    const comboStep = meta.comboStep ?? (meta.isFinisher ? 3 : 1);
+    const isFinisher = Boolean(meta.isFinisher || comboStep === 3);
     const isKill = Boolean(meta.isKill);
     const isBoss = Boolean(meta.isBoss || meta.targetVariant === 'boss');
     const targetVariant = meta.targetVariant ?? (isBoss ? 'boss' : 'normal');
@@ -930,7 +928,7 @@ export class SoundEffectsSystem {
         minGapMs: 35
       });
     } else {
-      const stepRate = comboStep === 3 ? 1.05 : comboStep === 2 ? 1.01 : 0.96;
+      const stepRate = comboStep === 2 ? 1.03 : 0.97;
       this._playSample(this._pick('hitSword'), {
         gain: 0.74 * Math.min(1.25, weight),
         rate: (isBoss ? 0.92 : 1.0) * stepRate,

@@ -96,7 +96,7 @@ export class CandyRifleSystem {
   _createWrappedCandyMesh(mat) {
     const group = new THREE.Group();
     const body = new THREE.Mesh(this.candyBodyGeo, mat);
-    body.castShadow = true;
+    body.castShadow = false;
     group.add(body);
 
     const stripe = new THREE.Mesh(this.candyStripeGeo, this.matWhiteStripe);
@@ -118,7 +118,7 @@ export class CandyRifleSystem {
   _createGiantCandyRocketMesh() {
     const group = new THREE.Group();
     const body = new THREE.Mesh(this.rocketBodyGeo, this.matRocketMain);
-    body.castShadow = true;
+    body.castShadow = false;
     group.add(body);
 
     const stripeFront = new THREE.Mesh(this.rocketStripeGeo, this.matWhiteStripe);

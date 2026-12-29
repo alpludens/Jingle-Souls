@@ -624,7 +624,7 @@ export class Reindeer {
         const sp = new THREE.Mesh(spikeGeo, spikeMat);
         sp.position.set(sx, sy, sz);
         sp.rotation.set(rx, 0, rz);
-        sp.castShadow = true;
+        sp.castShadow = false;
         this.iceSpikeGroup.add(sp);
       }
       this.bodyPivot.add(this.iceSpikeGroup);
@@ -760,13 +760,14 @@ export class Reindeer {
 
   getCenterWorldPos(target = new THREE.Vector3()) {
     this.root.updateMatrixWorld();
-    const localCenter =
-      this.bitesRemaining === 1
-        ? new THREE.Vector3(0, 1.32, 0.2)
-        : this.bitesRemaining === 2
-          ? new THREE.Vector3(0, 1.0, 0.28)
-          : new THREE.Vector3(0, 0.98, 0.0);
-    return target.copy(localCenter).applyMatrix4(this.root.matrixWorld);
+    if (this.bitesRemaining === 1) {
+      target.set(0, 1.32, 0.2);
+    } else if (this.bitesRemaining === 2) {
+      target.set(0, 1.0, 0.28);
+    } else {
+      target.set(0, 0.98, 0.0);
+    }
+    return target.applyMatrix4(this.root.matrixWorld);
   }
 
   setAuraState(mode, chargeRatio = 0, elapsedTime = 0) {
@@ -1154,7 +1155,7 @@ export class ReindeerEnemySystem {
     const spear = new THREE.Group();
     const frontCone = new THREE.Mesh(this.shared.spikeProjectileGeo, this.shared.matFrozenSpike);
     frontCone.position.z = 0.25;
-    frontCone.castShadow = true;
+    frontCone.castShadow = false;
     spear.add(frontCone);
 
     const rearCone = new THREE.Mesh(this.shared.spikeTailGeo, this.shared.matFrozenSpike);
@@ -1726,12 +1727,12 @@ export class ReindeerEnemySystem {
       if (killed) this.notifyKill(deer, 'sword');
 
       // Directional strike vector blends forward cleave with lateral swing sweep per combo step
-      const sideSign = attackComboStep === 2 ? -1 : attackComboStep === 3 ? 0.35 : 1;
+      const sideSign = attackIsFinisher ? 0.35 : attackComboStep === 2 ? -1 : 1;
       const rightX = -this._tmpForward.z;
       const rightZ = this._tmpForward.x;
       const hitDir = new THREE.Vector3(
         this._tmpForward.x * 0.85 + rightX * sideSign * (attackIsFinisher ? 0.15 : 0.45),
-        attackComboStep === 3 ? 0.32 : attackIsFinisher ? 0.22 : 0.12,
+        attackIsFinisher ? 0.22 : 0.12,
         this._tmpForward.z * 0.85 + rightZ * sideSign * (attackIsFinisher ? 0.15 : 0.45)
       ).normalize();
 

@@ -3310,18 +3310,335 @@ input[type='range']::-webkit-slider-thumb {
 
 .subview-body {
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 6px;
   min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(207, 162, 78, 0.45) rgba(10, 16, 12, 0.55);
+}
+
+.subview-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.subview-body::-webkit-scrollbar-track {
+  background: rgba(10, 16, 12, 0.55);
+  border-left: 1px solid rgba(207, 162, 78, 0.14);
+}
+
+.subview-body::-webkit-scrollbar-thumb {
+  background: rgba(207, 162, 78, 0.4);
+  border: 1px solid rgba(235, 208, 140, 0.3);
+}
+
+.subview-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(235, 208, 140, 0.65);
 }
 
 .subview-settings-section {
   border-top: none;
   padding-top: 2px;
-  gap: 13px;
+  gap: 10px;
 }
 
 .subview-sublabel {
   margin-top: 4px;
+}
+
+/* Settings Category Tabs (General / Shader & Visual) */
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-subtle);
+  flex-shrink: 0;
+}
+
+.settings-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid rgba(207, 162, 78, 0.24);
+  background: rgba(12, 20, 15, 0.72);
+  color: var(--ink-muted);
+  font-family: var(--serif-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.settings-tab:hover {
+  border-color: rgba(207, 162, 78, 0.5);
+  color: var(--ink-strong);
+  background: rgba(20, 32, 25, 0.85);
+}
+
+.settings-tab-diamond {
+  font-size: 7px;
+  color: rgba(207, 162, 78, 0.45);
+  transition: color 160ms ease, transform 160ms ease;
+}
+
+.settings-tab.is-active {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(132, 20, 34, 0.34), rgba(24, 38, 30, 0.92));
+  box-shadow:
+    0 0 16px rgba(207, 162, 78, 0.16),
+    inset 0 -2px 0 var(--gold-bright);
+}
+
+.settings-tab.is-active .settings-tab-diamond {
+  color: var(--gold-bright);
+  transform: scale(1.15);
+}
+
+.settings-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid rgba(207, 162, 78, 0.42);
+  background: rgba(16, 28, 21, 0.9);
+  color: var(--gold-bright);
+  font-family: var(--serif-display);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-tab-badge.is-zero {
+  border-color: rgba(207, 162, 78, 0.2);
+  color: var(--ink-muted);
+}
+
+.settings-tab-panel {
+  animation: settingsTabFade 170ms ease-out;
+}
+
+.settings-tab-panel[hidden] {
+  display: none;
+}
+
+@keyframes settingsTabFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Shader Cards & Gothic Toggle Switches */
+.shader-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(207, 162, 78, 0.2);
+  background: rgba(13, 21, 16, 0.68);
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.shader-card:hover {
+  border-color: rgba(207, 162, 78, 0.4);
+}
+
+.shader-card.is-enabled {
+  border-color: rgba(207, 162, 78, 0.56);
+  background: linear-gradient(165deg, rgba(22, 35, 27, 0.88), rgba(12, 19, 15, 0.92));
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 208, 140, 0.1),
+    0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+.shader-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shader-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shader-card-title {
+  font-family: var(--serif-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--ink-mid);
+  transition: color 160ms ease;
+}
+
+.shader-card.is-enabled .shader-card-title {
+  color: var(--gold-bright);
+}
+
+.shader-card-desc {
+  font-family: var(--ui-sans);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.gothic-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.gothic-switch input[type='checkbox'] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.gothic-switch-track {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  border: 1px solid rgba(207, 162, 78, 0.42);
+  background: rgba(9, 14, 11, 0.92);
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.gothic-switch-thumb {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 10px;
+  height: 10px;
+  background: rgba(207, 162, 78, 0.55);
+  border: 1px solid rgba(235, 208, 140, 0.5);
+  transform: rotate(45deg);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.gothic-switch input[type='checkbox']:checked + .gothic-switch-track {
+  border-color: var(--gold-bright);
+  background: linear-gradient(90deg, rgba(132, 20, 34, 0.85), rgba(181, 28, 45, 0.92));
+  box-shadow: 0 0 12px rgba(181, 28, 45, 0.42);
+}
+
+.gothic-switch input[type='checkbox']:checked + .gothic-switch-track .gothic-switch-thumb {
+  transform: translateX(17px) rotate(45deg);
+  background: linear-gradient(135deg, #fff6d4, #d9aa4b);
+  border-color: #fff9e6;
+  box-shadow: 0 0 8px rgba(235, 208, 140, 0.8);
+}
+
+.gothic-switch input[type='checkbox']:focus-visible + .gothic-switch-track {
+  outline: 1px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.shader-card-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top: 1px solid transparent;
+  pointer-events: none;
+  transition:
+    max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    margin-top 180ms ease,
+    padding-top 180ms ease,
+    padding-bottom 180ms ease,
+    border-color 180ms ease;
+}
+
+.shader-card.is-enabled .shader-card-slider {
+  max-height: 68px;
+  opacity: 1;
+  margin-top: 10px;
+  padding-top: 9px;
+  padding-bottom: 6px;
+  border-top-color: rgba(207, 162, 78, 0.18);
+  pointer-events: auto;
+}
+
+/* Performance & Quality Segmented Controls */
+.perf-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gothic-segment-group {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.gothic-segment-group.gothic-segment-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.gothic-segment-btn {
+  padding: 6px 6px;
+  border: 1px solid rgba(207, 162, 78, 0.24);
+  background: rgba(13, 21, 16, 0.7);
+  color: var(--ink-muted);
+  font-family: var(--serif-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.gothic-segment-btn:hover {
+  border-color: rgba(207, 162, 78, 0.52);
+  color: var(--ink-strong);
+  background: rgba(22, 34, 27, 0.85);
+}
+
+.gothic-segment-btn.is-active {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(132, 20, 34, 0.62), rgba(78, 12, 20, 0.82));
+  box-shadow: 0 0 12px rgba(181, 28, 45, 0.34);
 }
 
 .subview-footer {

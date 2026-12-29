@@ -6,18 +6,29 @@ function normalizeAngle(angle) {
   return angle;
 }
 
-// Mode 1: Noel Sword Cane — 3 Light Attacks (0.50s, 30 dmg) -> 1 Heavy Finisher (0.75s, 45 dmg)
+function signedAngleToward(current, target, preferredSign = 1) {
+  const diff = normalizeAngle(target - current);
+  if (Math.abs(diff) > Math.PI - 0.12) {
+    return (preferredSign >= 0 ? 1 : -1) * Math.abs(diff);
+  }
+  return diff;
+}
+
+// Mode 1: Noel Sword Cane — 2 Light Attacks (0.50s, 30 dmg) -> 1 Heavy Finisher (0.75s, 45 dmg)
 const MODE1_ATTACKS = {
-  1: { duration: 0.50, damage: 30, lunge: 2.1, label: 'LGT·1', isFinisher: false },
-  2: { duration: 0.50, damage: 30, lunge: 2.2, label: 'LGT·2', isFinisher: false },
-  3: { duration: 0.50, damage: 30, lunge: 2.4, label: 'LGT·3', isFinisher: false },
-  4: { duration: 0.75, damage: 45, lunge: 4.5, label: 'FINISH', isFinisher: true }
+  1: { duration: 0.50, damage: 30, lunge: 5.2, label: 'LGT·1', isFinisher: false },
+  2: { duration: 0.50, damage: 30, lunge: 5.4, label: 'LGT·2', isFinisher: false },
+  3: { duration: 0.75, damage: 45, lunge: 7.4, label: 'FINISH', isFinisher: true }
 };
 
-// Waist twist & turn-in-place thresholds
+// Waist twist, free-run torso bias & turn-in-place thresholds
 const WAIST_TURN_THRESHOLD = THREE.MathUtils.degToRad(50);
 const WAIST_TURN_EXIT = THREE.MathUtils.degToRad(3.5);
 const WAIST_MAX_LAG = THREE.MathUtils.degToRad(68);
+const FREE_RUN_TORSO_BIAS = 0.65; // Torso turns ~65% toward run direction, keeping ~35% aim bias
+const FREE_RUN_MAX_WAIST_TWIST = THREE.MathUtils.degToRad(36);
+const FREE_RUN_BACK_WAIST_TWIST = THREE.MathUtils.degToRad(26);
+const FREE_RUN_REAR_HYSTERESIS = THREE.MathUtils.degToRad(155);
 
 export class PlayerController {
   constructor(arena, options = {}) {
@@ -33,10 +44,15 @@ export class PlayerController {
 
     this.position = new THREE.Vector3(0, 0, 6.5);
     this.velocity = new THREE.Vector3(0, 0, 0);
-    this.yaw = Math.PI; // Upper-body / combat aim world yaw (faces -Z initially)
+    this.yaw = Math.PI; // Combat aim world yaw (faces -Z initially)
     this.aimYaw = Math.PI;
+    this.torsoYaw = Math.PI; // Upper-body (spine & chest) world yaw
     this.lowerYaw = Math.PI; // Lower-body (pelvis & legs) world yaw
-    this.waistYaw = 0; // Signed upper-minus-lower yaw delta
+    this.waistYaw = 0; // Signed torso-minus-lower yaw delta
+    this.runTurnSide = 1; // Remembered shoulder side (+1 left / -1 right) to avoid 180° seam flips
+    this.isFreeRunning = false;
+    this.runLeanLocalRight = 0;
+    this.runLeanLocalZ = 0;
     this.turnRate = 0;
     this.turnInPlaceActive = false;
     this.turnInPlaceDir = 0;
@@ -105,7 +121,7 @@ export class PlayerController {
     this.bossThrowWallDamage = 60;
     this.bossThrowDir = new THREE.Vector3(0, 0, 1);
 
-    // Mode 1: 4-Hit Melee Combo State
+    // Mode 1: 3-Hit Melee Combo State
     this.isAttacking = false;
     this.attackComboStep = 0;
     this.attackId = 0;
@@ -168,6 +184,10 @@ export class PlayerController {
     this.bossThrowSlideTimer = 0;
     this.bossThrowWallSlamApplied = false;
     this.waistYaw = 0;
+    this.runTurnSide = 1;
+    this.isFreeRunning = false;
+    this.runLeanLocalRight = 0;
+    this.runLeanLocalZ = 0;
     this.turnRate = 0;
     this.turnInPlaceActive = false;
     this.turnInPlaceDir = 0;
@@ -177,6 +197,7 @@ export class PlayerController {
       const spot = this.terrain.getBonfireRespawnSpot();
       this.yaw = spot.yaw;
       this.aimYaw = spot.yaw;
+      this.torsoYaw = spot.yaw;
       this.lowerYaw = spot.yaw;
       this.respawnAnimTimer = 1.65;
       this.snapToTerrain(spot.position.x, spot.position.z);
@@ -185,6 +206,7 @@ export class PlayerController {
 
     this.yaw = Math.PI;
     this.aimYaw = Math.PI;
+    this.torsoYaw = Math.PI;
     this.lowerYaw = Math.PI;
     this.respawnAnimTimer = 0;
     this.snapToTerrain(0, 6.5);
@@ -364,6 +386,7 @@ export class PlayerController {
     this.isGrounded = false;
     if (faceYaw !== null && Number.isFinite(faceYaw)) {
       this.lowerYaw = normalizeAngle(faceYaw);
+      this.torsoYaw = this.lowerYaw;
       this.aimYaw = this.lowerYaw;
       this.yaw = this.lowerYaw;
       this.waistYaw = 0;
@@ -526,7 +549,7 @@ export class PlayerController {
       }
       return;
     }
-    const nextStep = this.comboResetTimer > 0 ? (this.attackComboStep % 4) + 1 : 1;
+    const nextStep = this.comboResetTimer > 0 ? (this.attackComboStep % 3) + 1 : 1;
     this._startSlashStep(nextStep);
   }
 
@@ -596,17 +619,17 @@ export class PlayerController {
       return this._buildSnapshot(groundY, cameraPitch, false, false, false);
     }
 
-    // Advance Mode 1 4-hit combo state machine
+    // Advance Mode 1 3-hit combo state machine
     if (this.isAttacking) {
       this.attackTimer += dt;
       if (this.attackTimer >= this.attackDuration) {
         if (this.attackQueued && !isHookActive && this.weaponMode === 1) {
-          const nextStep = (this.attackComboStep % 4) + 1;
+          const nextStep = (this.attackComboStep % 3) + 1;
           this._startSlashStep(nextStep);
         } else {
           this.isAttacking = false;
           this.attackTimer = 0;
-          if (this.attackComboStep === 4) {
+          if (this.attackComboStep === 3) {
             this.attackComboStep = 0;
           }
         }
@@ -712,7 +735,7 @@ export class PlayerController {
     if (this.lungeImpulse > 0.05) {
       targetVx += this._forward.x * this.lungeImpulse;
       targetVz += this._forward.z * this.lungeImpulse;
-      this.lungeImpulse = THREE.MathUtils.lerp(this.lungeImpulse, 0, 1 - Math.exp(-11 * dt));
+      this.lungeImpulse = THREE.MathUtils.lerp(this.lungeImpulse, 0, 1 - Math.exp(-8.5 * dt));
     } else {
       this.lungeImpulse = 0;
     }
@@ -896,56 +919,129 @@ export class PlayerController {
       this.onPlayerDeath?.({ cause: 'cliff' });
     }
 
-    // Upper body ALWAYS tracks the aimed direction (camera yaw)
+    // Aim yaw ALWAYS tracks camera aim direction; combat actions & Mode 2 Rifle lock torso to aimYaw,
+    // while free running angles legs toward travel direction and inclines torso ~65% toward movement.
     const targetAimYaw = normalizeAngle(cameraYaw + Math.PI);
     const aimDiff = normalizeAngle(targetAimYaw - this.aimYaw);
     this.aimYaw = normalizeAngle(this.aimYaw + aimDiff * (1 - Math.exp(-32.0 * dt)));
     this.yaw = this.aimYaw;
 
-    // Lower body (pelvis & legs): planted with ~50° turn-in-place threshold when idle,
-    // and tactical strafe alignment when walking.
+    const isCombatAimLocked =
+      this.isAttacking ||
+      isParrying ||
+      this.isGuarding ||
+      isHookActive ||
+      isGrappling ||
+      isStaffChanneling ||
+      this.weaponMode === 2;
+
     const prevLowerYaw = this.lowerYaw;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     const isMoving = hasMoveInput || speed > 0.25;
+    this.isFreeRunning = false;
 
     if (this.isAttacking || isGrappling) {
       this.turnInPlaceActive = false;
       this.turnInPlaceDir = 0;
-      const diff = normalizeAngle(this.aimYaw - this.lowerYaw);
-      this.lowerYaw = normalizeAngle(this.lowerYaw + diff * (1 - Math.exp(-15.0 * dt)));
+      const lowerDiff = signedAngleToward(this.lowerYaw, this.aimYaw, this.runTurnSide);
+      this.lowerYaw = normalizeAngle(this.lowerYaw + lowerDiff * (1 - Math.exp(-15.0 * dt)));
+      const torsoDiff = signedAngleToward(this.torsoYaw, this.aimYaw, this.runTurnSide);
+      this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-20.0 * dt)));
     } else if (isDashing) {
       this.turnInPlaceActive = false;
       this.turnInPlaceDir = 0;
       const dashYaw = Math.atan2(this.dashDir.x, this.dashDir.z);
       const relDash = normalizeAngle(dashYaw - this.aimYaw);
-      const targetLowerYaw = normalizeAngle(
-        this.aimYaw + THREE.MathUtils.clamp(relDash, -1.05, 1.05)
-      );
-      const diff = normalizeAngle(targetLowerYaw - this.lowerYaw);
-      this.lowerYaw = normalizeAngle(this.lowerYaw + diff * (1 - Math.exp(-18.0 * dt)));
+      if (isCombatAimLocked) {
+        const targetLowerYaw = normalizeAngle(
+          this.aimYaw + THREE.MathUtils.clamp(relDash, -1.05, 1.05)
+        );
+        const diff = normalizeAngle(targetLowerYaw - this.lowerYaw);
+        this.lowerYaw = normalizeAngle(this.lowerYaw + diff * (1 - Math.exp(-18.0 * dt)));
+        const torsoDiff = normalizeAngle(this.aimYaw - this.torsoYaw);
+        this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-18.0 * dt)));
+      } else {
+        this.isFreeRunning = true;
+        if (Math.abs(relDash) < FREE_RUN_REAR_HYSTERESIS && Math.abs(relDash) > 0.14) {
+          this.runTurnSide = -Math.sign(relDash);
+        }
+        const signedRelDash =
+          Math.abs(relDash) >= FREE_RUN_REAR_HYSTERESIS
+            ? -this.runTurnSide * Math.abs(relDash)
+            : relDash;
+        const lowerDiff = signedAngleToward(this.lowerYaw, dashYaw, -this.runTurnSide);
+        this.lowerYaw = normalizeAngle(this.lowerYaw + lowerDiff * (1 - Math.exp(-18.0 * dt)));
+        const dashCounterTwist = THREE.MathUtils.clamp(
+          -signedRelDash * 0.25,
+          -FREE_RUN_BACK_WAIST_TWIST,
+          FREE_RUN_BACK_WAIST_TWIST
+        );
+        const targetTorsoYaw = normalizeAngle(dashYaw + dashCounterTwist);
+        const torsoDiff = signedAngleToward(this.torsoYaw, targetTorsoYaw, -this.runTurnSide);
+        this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-16.0 * dt)));
+      }
     } else if (hasMoveInput) {
       this.turnInPlaceActive = false;
       this.turnInPlaceDir = 0;
       const moveYaw = Math.atan2(this._moveDir.x, this._moveDir.z);
       const relMove = normalizeAngle(moveYaw - this.aimYaw);
-      let hipLead = 0;
-      if (Math.abs(relMove) <= Math.PI * 0.62) {
-        hipLead = THREE.MathUtils.clamp(relMove * 0.36, -0.52, 0.52);
+
+      if (isCombatAimLocked) {
+        let hipLead = 0;
+        if (Math.abs(relMove) <= Math.PI * 0.62) {
+          hipLead = THREE.MathUtils.clamp(relMove * 0.36, -0.52, 0.52);
+        } else {
+          const backDiff = normalizeAngle(moveYaw - (this.aimYaw + Math.PI));
+          hipLead = THREE.MathUtils.clamp(backDiff * 0.35, -0.42, 0.42);
+        }
+        const targetLowerYaw = normalizeAngle(this.aimYaw + hipLead);
+        const diff = signedAngleToward(this.lowerYaw, targetLowerYaw, this.runTurnSide);
+        this.lowerYaw = normalizeAngle(this.lowerYaw + diff * (1 - Math.exp(-11.0 * dt)));
+        const torsoDiff = signedAngleToward(this.torsoYaw, this.aimYaw, this.runTurnSide);
+        this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-18.0 * dt)));
       } else {
-        const backDiff = normalizeAngle(moveYaw - (this.aimYaw + Math.PI));
-        hipLead = THREE.MathUtils.clamp(backDiff * 0.35, -0.42, 0.42);
+        this.isFreeRunning = true;
+        if (Math.abs(relMove) < FREE_RUN_REAR_HYSTERESIS && Math.abs(relMove) > 0.14) {
+          this.runTurnSide = -Math.sign(relMove);
+        }
+        const signedRelMove =
+          Math.abs(relMove) >= FREE_RUN_REAR_HYSTERESIS
+            ? -this.runTurnSide * Math.abs(relMove)
+            : relMove;
+
+        // Legs turn cleanly toward the running direction (including turning toward camera on S)
+        const lowerDiff = signedAngleToward(this.lowerYaw, moveYaw, -this.runTurnSide);
+        this.lowerYaw = normalizeAngle(this.lowerYaw + lowerDiff * (1 - Math.exp(-11.5 * dt)));
+
+        // Torso inclines ~65% toward movement direction with a subtle aim-facing counter-twist
+        const backRelax = THREE.MathUtils.smoothstep(
+          Math.abs(signedRelMove),
+          THREE.MathUtils.degToRad(130),
+          Math.PI
+        );
+        const maxTwist = THREE.MathUtils.lerp(
+          FREE_RUN_MAX_WAIST_TWIST,
+          FREE_RUN_BACK_WAIST_TWIST,
+          backRelax
+        );
+        const desiredCounterTwist = -signedRelMove * (1.0 - FREE_RUN_TORSO_BIAS);
+        const torsoCounterTwist = THREE.MathUtils.clamp(desiredCounterTwist, -maxTwist, maxTwist);
+        const targetTorsoYaw = normalizeAngle(moveYaw + torsoCounterTwist);
+        const torsoDiff = signedAngleToward(this.torsoYaw, targetTorsoYaw, -this.runTurnSide);
+        this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-11.0 * dt)));
       }
-      const targetLowerYaw = normalizeAngle(this.aimYaw + hipLead);
-      const diff = normalizeAngle(targetLowerYaw - this.lowerYaw);
-      this.lowerYaw = normalizeAngle(this.lowerYaw + diff * (1 - Math.exp(-11.0 * dt)));
     } else if (!this.isGrounded) {
       this.turnInPlaceActive = false;
       this.turnInPlaceDir = 0;
-      const diff = normalizeAngle(this.aimYaw - this.lowerYaw);
+      const diff = signedAngleToward(this.lowerYaw, this.aimYaw, this.runTurnSide);
       const airTurnLambda = Math.abs(diff) > WAIST_MAX_LAG ? 12.0 : 4.5;
       this.lowerYaw = normalizeAngle(this.lowerYaw + diff * (1 - Math.exp(-airTurnLambda * dt)));
+      const torsoDiff = signedAngleToward(this.torsoYaw, this.aimYaw, this.runTurnSide);
+      this.torsoYaw = normalizeAngle(
+        this.torsoYaw + torsoDiff * (1 - Math.exp(-(isCombatAimLocked ? 16.0 : 8.5) * dt))
+      );
     } else if (!isMoving) {
-      const waistDelta = normalizeAngle(this.aimYaw - this.lowerYaw);
+      const waistDelta = signedAngleToward(this.lowerYaw, this.aimYaw, this.runTurnSide);
       if (!this.turnInPlaceActive && Math.abs(waistDelta) > WAIST_TURN_THRESHOLD) {
         this.turnInPlaceActive = true;
         this.turnInPlaceDir = Math.sign(waistDelta);
@@ -957,7 +1053,7 @@ export class PlayerController {
           this.turnInPlaceActive = false;
           this.turnInPlaceDir = 0;
         } else {
-          if (Math.abs(waistDelta) > 0.18) {
+          if (Math.abs(waistDelta) > 0.18 && Math.abs(waistDelta) < Math.PI - 0.12) {
             this.turnInPlaceDir = Math.sign(waistDelta);
           }
           const catchupLambda = Math.abs(waistDelta) > WAIST_MAX_LAG ? 15.5 : 7.0;
@@ -967,9 +1063,13 @@ export class PlayerController {
           this.lowerYaw = normalizeAngle(this.lowerYaw + Math.sign(waistDelta) * step);
         }
       }
+
+      const torsoDiff = signedAngleToward(this.torsoYaw, this.aimYaw, this.runTurnSide);
+      const torsoLambda = isCombatAimLocked ? 18.0 : 10.5;
+      this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-torsoLambda * dt)));
     } else {
-      // Decelerating to idle: keep completing any active pivot smoothly all the way to aimYaw
-      const waistDelta = normalizeAngle(this.aimYaw - this.lowerYaw);
+      // Decelerating to idle: unwind smoothly back toward aimYaw
+      const waistDelta = signedAngleToward(this.lowerYaw, this.aimYaw, this.runTurnSide);
       if (!this.turnInPlaceActive && Math.abs(waistDelta) > WAIST_TURN_THRESHOLD) {
         this.turnInPlaceActive = true;
         this.turnInPlaceDir = Math.sign(waistDelta);
@@ -980,15 +1080,21 @@ export class PlayerController {
           this.turnInPlaceActive = false;
           this.turnInPlaceDir = 0;
         } else {
-          this.turnInPlaceDir = Math.sign(waistDelta);
+          if (Math.abs(waistDelta) < Math.PI - 0.12) {
+            this.turnInPlaceDir = Math.sign(waistDelta);
+          }
           this.lowerYaw = normalizeAngle(
             this.lowerYaw + waistDelta * (1 - Math.exp(-11.0 * dt))
           );
         }
       }
+
+      const torsoDiff = signedAngleToward(this.torsoYaw, this.aimYaw, this.runTurnSide);
+      const torsoLambda = isCombatAimLocked ? 18.0 : 9.0;
+      this.torsoYaw = normalizeAngle(this.torsoYaw + torsoDiff * (1 - Math.exp(-torsoLambda * dt)));
     }
 
-    this.waistYaw = normalizeAngle(this.aimYaw - this.lowerYaw);
+    this.waistYaw = normalizeAngle(this.torsoYaw - this.lowerYaw);
     const lowerDelta = normalizeAngle(this.lowerYaw - prevLowerYaw);
     this.turnRate = dt > 0.0001 ? lowerDelta / dt : 0;
     this.turnInPlaceRate = this.turnInPlaceActive ? this.turnRate : 0;
@@ -1006,6 +1112,20 @@ export class PlayerController {
       this.localMoveZ = 0;
     }
 
+    // Horizontal motion projected onto torso basis (+Z forward, +Right = torso -X) for directional run lean
+    const sinT = Math.sin(this.torsoYaw);
+    const cosT = Math.cos(this.torsoYaw);
+    if (speed > 0.12) {
+      const speedNorm = THREE.MathUtils.clamp(speed / this.walkSpeed, 0, 1.35);
+      const vx = this.velocity.x / speed;
+      const vz = this.velocity.z / speed;
+      this.runLeanLocalZ = (vx * sinT + vz * cosT) * speedNorm;
+      this.runLeanLocalRight = (-vx * cosT + vz * sinT) * speedNorm;
+    } else {
+      this.runLeanLocalRight = 0;
+      this.runLeanLocalZ = 0;
+    }
+
     return this._buildSnapshot(groundY, cameraPitch, isParrying, isStaffChanneling, isShieldActive);
   }
 
@@ -1014,7 +1134,7 @@ export class PlayerController {
     const attackProgress = this.isAttacking
       ? THREE.MathUtils.clamp(this.attackTimer / this.attackDuration, 0, 1)
       : 0;
-    const isFinisher = this.attackComboStep === 4;
+    const isFinisher = this.attackComboStep === 3;
     const hitStart = isFinisher ? 0.24 : 0.18;
     const hitEnd = isFinisher ? 0.68 : 0.64;
 
@@ -1024,8 +1144,12 @@ export class PlayerController {
       groundNormal: this._groundNormal,
       yaw: this.aimYaw,
       aimYaw: this.aimYaw,
+      torsoYaw: this.torsoYaw,
       lowerYaw: this.lowerYaw,
       waistYaw: this.waistYaw,
+      isFreeRunning: this.isFreeRunning,
+      runLeanLocalRight: this.runLeanLocalRight,
+      runLeanLocalZ: this.runLeanLocalZ,
       turnInPlaceActive: this.turnInPlaceActive,
       turnInPlaceDir: this.turnInPlaceDir,
       turnInPlaceRate: this.turnInPlaceRate,
@@ -1040,6 +1164,10 @@ export class PlayerController {
       isRocketJumping: this.isRocketJumping,
       isFrostSlowed: this.frostSlowTimer > 0,
       isDashing: this.dashTimer > 0,
+      dashProgress:
+        this.dashTimer > 0
+          ? THREE.MathUtils.clamp(1.0 - this.dashTimer / this.dashDuration, 0, 1)
+          : 0,
       hasDashInvuln: this.dashInvulnTimer > 0,
       isGrabbedByBoss: this.isGrabbedByBoss,
       isBossThrown: this.isBossThrown,

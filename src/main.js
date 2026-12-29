@@ -16,6 +16,7 @@ import { HudController } from './ui/HudController.js';
 import { initDeveloperToolbox } from './ui/developerToolbox.js';
 import { SoundEffectsSystem } from './audio/SoundEffectsSystem.js';
 import { MusicSystem } from './audio/MusicSystem.js';
+import { PostProcessingSystem } from './visuals/PostProcessingSystem.js';
 import TUNING_DEFAULTS from './config/tuning.json';
 
 const DEFAULT_SETTINGS = {
@@ -28,7 +29,15 @@ const DEFAULT_SETTINGS = {
   showHud: true,
   audioEnabled: TUNING_DEFAULTS.sfx_enabled,
   musicEnabled: TUNING_DEFAULTS.music_enabled,
-  musicVolume: TUNING_DEFAULTS.music_volume
+  musicVolume: TUNING_DEFAULTS.music_volume,
+  bloomEnabled: TUNING_DEFAULTS.shader_bloomEnabled,
+  bloomStrength: TUNING_DEFAULTS.shader_bloomStrength,
+  chromaticEnabled: TUNING_DEFAULTS.shader_chromaticEnabled,
+  chromaticStrength: TUNING_DEFAULTS.shader_chromaticStrength,
+  ditherEnabled: TUNING_DEFAULTS.shader_ditherEnabled,
+  ditherStrength: TUNING_DEFAULTS.shader_ditherStrength,
+  resolutionScale: TUNING_DEFAULTS.gfx_resolutionScale,
+  shadowQuality: TUNING_DEFAULTS.gfx_shadowQuality
 };
 
 const MODE_LABELS = {
@@ -96,13 +105,38 @@ class JingleSoulsApp {
     this.hitStopCooldown = Math.max(this.hitStopCooldown, duration + 0.095);
   }
 
+  _computeEffectivePixelRatio(scaleCap = this.settings.resolutionScale) {
+    const deviceDpr = window.devicePixelRatio || 1;
+    const cap = Number.isFinite(Number(scaleCap)) ? Number(scaleCap) : 1.25;
+    if (cap < 1.0) {
+      return Math.max(0.5, Math.min(deviceDpr, 1.0) * cap);
+    }
+    return Math.max(0.5, Math.min(deviceDpr, cap));
+  }
+
+  setResolutionScale(scaleCap) {
+    const cap = Number.isFinite(Number(scaleCap)) ? Number(scaleCap) : 1.25;
+    this.settings.resolutionScale = cap;
+    this.renderer.setPixelRatio(this._computeEffectivePixelRatio(cap));
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.postProcessing?.resize(w, h);
+  }
+
+  setShadowQuality(quality) {
+    const normalized = quality === 'low' || quality === 'high' ? quality : 'medium';
+    this.settings.shadowQuality = normalized;
+    this.atmosphere?.setShadowQuality?.(normalized);
+  }
+
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this._computeEffectivePixelRatio(this.settings.resolutionScale));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -116,6 +150,15 @@ class JingleSoulsApp {
       0.1,
       260
     );
+
+    this.postProcessing = new PostProcessingSystem(this.renderer, this.scene, this.camera, {
+      bloomEnabled: this.settings.bloomEnabled,
+      bloomStrength: this.settings.bloomStrength,
+      chromaticEnabled: this.settings.chromaticEnabled,
+      chromaticStrength: this.settings.chromaticStrength,
+      ditherEnabled: this.settings.ditherEnabled,
+      ditherStrength: this.settings.ditherStrength
+    });
   }
 
   _initWorld() {
@@ -128,6 +171,7 @@ class JingleSoulsApp {
       snowIntensity: this.settings.snowIntensity,
       torchIntensity: this.settings.torchIntensity,
       auroraIntensity: this.settings.auroraIntensity,
+      shadowQuality: this.settings.shadowQuality,
       arenaRadius: ARENA_RADIUS
     });
 
@@ -757,16 +801,63 @@ class JingleSoulsApp {
         this.music.setEnabled(enabled);
         this.toolbox?.syncExternalSettings?.({ music_enabled: Boolean(enabled) });
       },
+      onShaderChange: (patch = {}) => {
+        const toolboxPatch = {};
+        if (patch.bloomEnabled !== undefined) {
+          this.settings.bloomEnabled = Boolean(patch.bloomEnabled);
+          toolboxPatch.shader_bloomEnabled = this.settings.bloomEnabled;
+        }
+        if (patch.bloomStrength !== undefined) {
+          this.settings.bloomStrength = Number(patch.bloomStrength);
+          toolboxPatch.shader_bloomStrength = this.settings.bloomStrength;
+        }
+        if (patch.chromaticEnabled !== undefined) {
+          this.settings.chromaticEnabled = Boolean(patch.chromaticEnabled);
+          toolboxPatch.shader_chromaticEnabled = this.settings.chromaticEnabled;
+        }
+        if (patch.chromaticStrength !== undefined) {
+          this.settings.chromaticStrength = Number(patch.chromaticStrength);
+          toolboxPatch.shader_chromaticStrength = this.settings.chromaticStrength;
+        }
+        if (patch.ditherEnabled !== undefined) {
+          this.settings.ditherEnabled = Boolean(patch.ditherEnabled);
+          toolboxPatch.shader_ditherEnabled = this.settings.ditherEnabled;
+        }
+        if (patch.ditherStrength !== undefined) {
+          this.settings.ditherStrength = Number(patch.ditherStrength);
+          toolboxPatch.shader_ditherStrength = this.settings.ditherStrength;
+        }
+        this.postProcessing?.updateConfig(patch);
+        this.toolbox?.syncExternalSettings?.(toolboxPatch);
+      },
+      onResolutionScaleChange: (scaleCap) => {
+        this.setResolutionScale(scaleCap);
+        this.toolbox?.syncExternalSettings?.({ gfx_resolutionScale: this.settings.resolutionScale });
+      },
+      onShadowQualityChange: (quality) => {
+        this.setShadowQuality(quality);
+        this.toolbox?.syncExternalSettings?.({ gfx_shadowQuality: this.settings.shadowQuality });
+      },
       onResetDefaults: () => {
         this.settings = { ...DEFAULT_SETTINGS };
         this.atmosphere.setFogDensity(this.settings.fogDensity);
         this.atmosphere.setSnowIntensity(this.settings.snowIntensity);
         this.atmosphere.setTorchIntensity(this.settings.torchIntensity);
         this.atmosphere.setAuroraIntensity(this.settings.auroraIntensity);
+        this.setShadowQuality(this.settings.shadowQuality);
+        this.setResolutionScale(this.settings.resolutionScale);
         this.shoulderCamera.setSensitivity(this.settings.sensitivity);
         this.audio.setEnabled(this.settings.audioEnabled);
         this.music.setEnabled(this.settings.musicEnabled);
         this.music.setVolume(this.settings.musicVolume);
+        this.postProcessing?.updateConfig({
+          bloomEnabled: this.settings.bloomEnabled,
+          bloomStrength: this.settings.bloomStrength,
+          chromaticEnabled: this.settings.chromaticEnabled,
+          chromaticStrength: this.settings.chromaticStrength,
+          ditherEnabled: this.settings.ditherEnabled,
+          ditherStrength: this.settings.ditherStrength
+        });
         this.toolbox?.syncExternalSettings?.({
           atmo_fogDensity: this.settings.fogDensity,
           atmo_snowIntensity: this.settings.snowIntensity,
@@ -774,7 +865,15 @@ class JingleSoulsApp {
           atmo_auroraIntensity: this.settings.auroraIntensity,
           sfx_enabled: Boolean(this.settings.audioEnabled),
           music_enabled: Boolean(this.settings.musicEnabled),
-          music_volume: this.settings.musicVolume
+          music_volume: this.settings.musicVolume,
+          shader_bloomEnabled: Boolean(this.settings.bloomEnabled),
+          shader_bloomStrength: this.settings.bloomStrength,
+          shader_chromaticEnabled: Boolean(this.settings.chromaticEnabled),
+          shader_chromaticStrength: this.settings.chromaticStrength,
+          shader_ditherEnabled: Boolean(this.settings.ditherEnabled),
+          shader_ditherStrength: this.settings.ditherStrength,
+          gfx_resolutionScale: this.settings.resolutionScale,
+          gfx_shadowQuality: this.settings.shadowQuality
         });
         return this.settings;
       }
@@ -1306,7 +1405,9 @@ class JingleSoulsApp {
       const h = window.innerHeight;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(this._computeEffectivePixelRatio(this.settings.resolutionScale));
       this.renderer.setSize(w, h);
+      this.postProcessing?.resize(w, h);
     });
   }
 
@@ -1529,7 +1630,7 @@ class JingleSoulsApp {
       nearBonfire
     );
 
-    this.renderer.render(this.scene, this.camera);
+    this.postProcessing.render();
   };
 }
 

@@ -1057,12 +1057,12 @@ export class GrinchBossSystem {
       const killed = boss.applyDamage(attackDamage, impulse);
       if (killed) this._reportKill(boss);
 
-      const sideSign = attackComboStep === 2 ? -1 : attackComboStep === 3 ? 0.35 : 1;
+      const sideSign = attackIsFinisher ? 0.35 : attackComboStep === 2 ? -1 : 1;
       const rightX = -this._tmpForward.z;
       const rightZ = this._tmpForward.x;
       const hitDir = new THREE.Vector3(
         this._tmpForward.x * 0.8 + rightX * sideSign * (attackIsFinisher ? 0.15 : 0.5),
-        attackComboStep === 3 ? 0.32 : 0.18,
+        attackIsFinisher ? 0.24 : 0.18,
         this._tmpForward.z * 0.8 + rightZ * sideSign * (attackIsFinisher ? 0.15 : 0.5)
       ).normalize();
 

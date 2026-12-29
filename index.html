@@ -510,61 +510,226 @@
               </div>
             </header>
 
+            <div class="settings-tabs" role="tablist" aria-label="Ayar Kategorileri">
+              <button
+                id="tab-btn-general"
+                class="settings-tab is-active"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="settings-panel-general"
+                data-settings-tab="general"
+              >
+                <span class="settings-tab-diamond" aria-hidden="true">◆</span>
+                <span>GENEL</span>
+              </button>
+              <button
+                id="tab-btn-shaders"
+                class="settings-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="settings-panel-shaders"
+                data-settings-tab="shaders"
+              >
+                <span class="settings-tab-diamond" aria-hidden="true">◆</span>
+                <span>SHADER &amp; GÖRSEL</span>
+                <span id="shader-active-count" class="settings-tab-badge">1</span>
+              </button>
+            </div>
+
             <div class="subview-body">
-              <div class="settings-section subview-settings-section">
-                <div class="section-label">ATMOSFER &amp; KAMERA</div>
+              <div
+                id="settings-panel-general"
+                class="settings-tab-panel is-active"
+                role="tabpanel"
+                aria-labelledby="tab-btn-general"
+                data-settings-panel="general"
+              >
+                <div class="settings-section subview-settings-section">
+                  <div class="section-label">ATMOSFER &amp; KAMERA</div>
 
-                <div class="control-group">
-                  <div class="control-head">
-                    <label for="slider-fog">GECE SİSİ YOĞUNLUĞU</label>
-                    <span id="val-fog" class="control-value">0.007</span>
+                  <div class="control-group">
+                    <div class="control-head">
+                      <label for="slider-fog">GECE SİSİ YOĞUNLUĞU</label>
+                      <span id="val-fog" class="control-value">0.007</span>
+                    </div>
+                    <input id="slider-fog" type="range" min="0.002" max="0.032" step="0.001" value="0.0074" />
                   </div>
-                  <input id="slider-fog" type="range" min="0.002" max="0.032" step="0.001" value="0.0074" />
-                </div>
 
-                <div class="control-group">
-                  <div class="control-head">
-                    <label for="slider-snow">KAR YAĞIŞI YOĞUNLUĞU</label>
-                    <span id="val-snow" class="control-value">100%</span>
+                  <div class="control-group">
+                    <div class="control-head">
+                      <label for="slider-snow">KAR YAĞIŞI YOĞUNLUĞU</label>
+                      <span id="val-snow" class="control-value">100%</span>
+                    </div>
+                    <input id="slider-snow" type="range" min="0" max="2" step="0.1" value="1.0" />
                   </div>
-                  <input id="slider-snow" type="range" min="0" max="2" step="0.1" value="1.0" />
-                </div>
 
-                <div class="control-group">
-                  <div class="control-head">
-                    <label for="slider-sens">FARE HASSASİYETİ</label>
-                    <span id="val-sens" class="control-value">1.00×</span>
+                  <div class="control-group">
+                    <div class="control-head">
+                      <label for="slider-sens">FARE HASSASİYETİ</label>
+                      <span id="val-sens" class="control-value">1.00×</span>
+                    </div>
+                    <input id="slider-sens" type="range" min="0.3" max="2.5" step="0.05" value="1.0" />
                   </div>
-                  <input id="slider-sens" type="range" min="0.3" max="2.5" step="0.05" value="1.0" />
-                </div>
 
-                <div class="control-group">
-                  <div class="control-head">
-                    <label for="slider-music">MÜZİK SES SEVİYESİ</label>
-                    <span id="val-music" class="control-value">75%</span>
+                  <div class="control-group">
+                    <div class="control-head">
+                      <label for="slider-music">MÜZİK SES SEVİYESİ</label>
+                      <span id="val-music" class="control-value">75%</span>
+                    </div>
+                    <input id="slider-music" type="range" min="0" max="1" step="0.05" value="0.75" />
                   </div>
-                  <input id="slider-music" type="range" min="0" max="1" step="0.05" value="0.75" />
+
+                  <div class="section-label subview-sublabel">ARAYÜZ &amp; SES</div>
+
+                  <div class="toggle-grid">
+                    <label class="toggle-item">
+                      <input id="toggle-reticle" type="checkbox" checked />
+                      <span>Nişangah (H)</span>
+                    </label>
+                    <label class="toggle-item">
+                      <input id="toggle-hud" type="checkbox" checked />
+                      <span>HUD Göster</span>
+                    </label>
+                    <label class="toggle-item">
+                      <input id="toggle-audio" type="checkbox" checked />
+                      <span>Ses Efektleri</span>
+                    </label>
+                    <label class="toggle-item">
+                      <input id="toggle-music" type="checkbox" checked />
+                      <span>Boss Müziği</span>
+                    </label>
+                  </div>
                 </div>
+              </div>
 
-                <div class="section-label subview-sublabel">ARAYÜZ &amp; SES</div>
+              <div
+                id="settings-panel-shaders"
+                class="settings-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-btn-shaders"
+                data-settings-panel="shaders"
+                hidden
+              >
+                <div class="settings-section subview-settings-section">
+                  <div class="section-label">POST-PROCESSING SHADERLAR</div>
 
-                <div class="toggle-grid">
-                  <label class="toggle-item">
-                    <input id="toggle-reticle" type="checkbox" checked />
-                    <span>Nişangah (H)</span>
-                  </label>
-                  <label class="toggle-item">
-                    <input id="toggle-hud" type="checkbox" checked />
-                    <span>HUD Göster</span>
-                  </label>
-                  <label class="toggle-item">
-                    <input id="toggle-audio" type="checkbox" checked />
-                    <span>Ses Efektleri</span>
-                  </label>
-                  <label class="toggle-item">
-                    <input id="toggle-music" type="checkbox" checked />
-                    <span>Boss Müziği</span>
-                  </label>
+                  <div class="shader-card is-enabled" id="shader-card-bloom">
+                    <div class="shader-card-head">
+                      <div class="shader-card-copy">
+                        <span class="shader-card-title">BLOOM</span>
+                        <span class="shader-card-desc">Meşale, aurora ve büyü parıltılarına sıcak hale ekler</span>
+                      </div>
+                      <label class="gothic-switch" aria-label="Bloom aç veya kapat">
+                        <input id="toggle-shader-bloom" type="checkbox" checked />
+                        <span class="gothic-switch-track">
+                          <span class="gothic-switch-thumb"></span>
+                        </span>
+                      </label>
+                    </div>
+                    <div class="shader-card-slider">
+                      <div class="control-head">
+                        <label for="slider-shader-bloom">PARLAMA YOĞUNLUĞU</label>
+                        <span id="val-shader-bloom" class="control-value">38%</span>
+                      </div>
+                      <input
+                        id="slider-shader-bloom"
+                        type="range"
+                        min="0.05"
+                        max="1.5"
+                        step="0.01"
+                        value="0.38"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="shader-card" id="shader-card-chromatic">
+                    <div class="shader-card-head">
+                      <div class="shader-card-copy">
+                        <span class="shader-card-title">CHROMATIC ABERRATION</span>
+                        <span class="shader-card-desc">Ekran kenarlarında sinematik RGB prizma ayrışması oluşturur</span>
+                      </div>
+                      <label class="gothic-switch" aria-label="Chromatic Aberration aç veya kapat">
+                        <input id="toggle-shader-chromatic" type="checkbox" />
+                        <span class="gothic-switch-track">
+                          <span class="gothic-switch-thumb"></span>
+                        </span>
+                      </label>
+                    </div>
+                    <div class="shader-card-slider">
+                      <div class="control-head">
+                        <label for="slider-shader-chromatic">AYRIŞMA YOĞUNLUĞU</label>
+                        <span id="val-shader-chromatic" class="control-value">45%</span>
+                      </div>
+                      <input
+                        id="slider-shader-chromatic"
+                        type="range"
+                        min="0.05"
+                        max="1.5"
+                        step="0.01"
+                        value="0.45"
+                        disabled
+                      />
+                    </div>
+                  </div>
+
+                  <div class="shader-card" id="shader-card-dither">
+                    <div class="shader-card-head">
+                      <div class="shader-card-copy">
+                        <span class="shader-card-title">DITHER (BAYER 4×4)</span>
+                        <span class="shader-card-desc">PS1 / Retro Souls estetiği için sıralı doku ve renk kuantizasyonu</span>
+                      </div>
+                      <label class="gothic-switch" aria-label="Dither aç veya kapat">
+                        <input id="toggle-shader-dither" type="checkbox" />
+                        <span class="gothic-switch-track">
+                          <span class="gothic-switch-thumb"></span>
+                        </span>
+                      </label>
+                    </div>
+                    <div class="shader-card-slider">
+                      <div class="control-head">
+                        <label for="slider-shader-dither">RETRO DOKU YOĞUNLUĞU</label>
+                        <span id="val-shader-dither" class="control-value">55%</span>
+                      </div>
+                      <input
+                        id="slider-shader-dither"
+                        type="range"
+                        min="0.1"
+                        max="1.0"
+                        step="0.01"
+                        value="0.55"
+                        disabled
+                      />
+                    </div>
+                  </div>
+
+                  <div class="section-label subview-sublabel">PERFORMANS &amp; KALİTE</div>
+
+                  <div class="perf-control-group">
+                    <div class="control-head">
+                      <span>ÇÖZÜNÜRLÜK ÖLÇEĞİ (DPR)</span>
+                      <span id="val-res-scale" class="control-value">1.25×</span>
+                    </div>
+                    <div class="gothic-segment-group" id="seg-res-scale" role="group" aria-label="Çözünürlük Ölçeği">
+                      <button type="button" class="gothic-segment-btn" data-res-scale="0.85">PERF</button>
+                      <button type="button" class="gothic-segment-btn is-active" data-res-scale="1.25">DENGELİ</button>
+                      <button type="button" class="gothic-segment-btn" data-res-scale="1.5">YÜKSEK</button>
+                      <button type="button" class="gothic-segment-btn" data-res-scale="2">NATİVE</button>
+                    </div>
+                  </div>
+
+                  <div class="perf-control-group">
+                    <div class="control-head">
+                      <span>GÖLGE HARİTASI KALİTESİ</span>
+                      <span id="val-shadow-quality" class="control-value">1024</span>
+                    </div>
+                    <div class="gothic-segment-group gothic-segment-3" id="seg-shadow-quality" role="group" aria-label="Gölge Kalitesi">
+                      <button type="button" class="gothic-segment-btn" data-shadow-quality="low">DÜŞÜK</button>
+                      <button type="button" class="gothic-segment-btn is-active" data-shadow-quality="medium">ORTA</button>
+                      <button type="button" class="gothic-segment-btn" data-shadow-quality="high">YÜKSEK</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -609,7 +774,7 @@
               <div class="controls-group">
                 <div class="section-label">SİLAH MODLARI (1 / 2 / 3 · TEKERLEK)</div>
                 <div class="control-bind-list">
-                  <div class="bind-row"><span class="bind-keys"><kbd>1</kbd></span><span class="bind-desc">Noel Sword Cane — LMB 4'lü Kombo · RMB Parry</span></div>
+                  <div class="bind-row"><span class="bind-keys"><kbd>1</kbd></span><span class="bind-desc">Noel Sword Cane — LMB 3'lü Kombo · RMB Parry</span></div>
                   <div class="bind-row"><span class="bind-keys"><kbd>2</kbd></span><span class="bind-desc">Candy Rifle — LMB Şeker (10 DMG) · RMB Roket Jump</span></div>
                   <div class="bind-row"><span class="bind-keys"><kbd>3</kbd></span><span class="bind-desc">Santa Staff — LMB Noel Elfleri · RMB Kar Küresi Kalkanı</span></div>
                 </div>

@@ -30,5 +30,13 @@
   "logo_variant": "bonfire_blade",
   "logo_frame": "floating",
   "logo_size": 148,
-  "logo_glow": 1
+  "logo_glow": 1,
+  "shader_bloomEnabled": true,
+  "shader_bloomStrength": 0.38,
+  "shader_chromaticEnabled": false,
+  "shader_chromaticStrength": 0.45,
+  "shader_ditherEnabled": false,
+  "shader_ditherStrength": 0.55,
+  "gfx_resolutionScale": 1.25,
+  "gfx_shadowQuality": "medium"
 }
